@@ -1,0 +1,197 @@
+# YildizOS 3.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+name: YildizOS ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/yildizos.yml"]
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - name: Araçları kur
+        run: |
+          apt-get update
+          apt-get install -y live-build ca-certificates
+
+      - name: Sistemi hazırla
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /build && cd /build
+          lb config \
+            --distribution trixie \
+            --architectures amd64 \
+            --archive-areas "main contrib non-free-firmware" \
+            --binary-images iso-hybrid \
+            --debian-installer none \
+            --security true \
+            --updates true \
+            --iso-volume YILDIZOS \
+            --bootappend-live "boot=live components noroot username=yildiz hostname=yildizos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul"
+
+          cat > config/package-lists/yildizos.list.chroot <<'LIST'
+          xorg
+          xfce4
+          xfce4-terminal
+          xfce4-whiskermenu-plugin
+          xfce4-pulseaudio-plugin
+          xfce4-notifyd
+          xfce4-taskmanager
+          mousepad
+          ristretto
+          lightdm
+          lightdm-gtk-greeter
+          network-manager
+          network-manager-gnome
+          pipewire-audio
+          firefox-esr
+          firefox-esr-l10n-tr
+          wine
+          wine64
+          arc-theme
+          papirus-icon-theme
+          fonts-inter
+          librsvg2-common
+          locales
+          ufw
+          apparmor
+          apparmor-utils
+          unattended-upgrades
+          firmware-linux
+          firmware-iwlwifi
+          firmware-realtek
+          firmware-atheros
+          LIST
+
+          X=config/includes.chroot/etc/skel/.config
+          mkdir -p $X/xfce4/xfconf/xfce-perchannel-xml $X/autostart \
+            config/includes.chroot/usr/share/backgrounds config/includes.chroot/usr/local/bin config/hooks/normal
+
+          cat > $X/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <channel name="xsettings" version="1.0">
+            <property name="Net" type="empty">
+              <property name="ThemeName" type="string" value="Arc-Dark"/>
+              <property name="IconThemeName" type="string" value="Papirus-Dark"/>
+            </property>
+            <property name="Gtk" type="empty">
+              <property name="FontName" type="string" value="Inter 10"/>
+            </property>
+          </channel>
+          XML
+
+          cat > $X/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <channel name="xfwm4" version="1.0">
+            <property name="general" type="empty">
+              <property name="theme" type="string" value="Arc-Dark"/>
+              <property name="title_font" type="string" value="Inter Bold 10"/>
+            </property>
+          </channel>
+          XML
+
+          cat > $X/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <channel name="xfce4-panel" version="1.0">
+            <property name="configver" type="int" value="2"/>
+            <property name="panels" type="array">
+              <value type="int" value="1"/>
+              <property name="panel-1" type="empty">
+                <property name="position" type="string" value="p=8;x=0;y=0"/>
+                <property name="position-locked" type="bool" value="true"/>
+                <property name="length" type="uint" value="100"/>
+                <property name="size" type="uint" value="44"/>
+                <property name="plugin-ids" type="array">
+                  <value type="int" value="1"/>
+                  <value type="int" value="2"/>
+                  <value type="int" value="3"/>
+                  <value type="int" value="4"/>
+                  <value type="int" value="5"/>
+                  <value type="int" value="6"/>
+                </property>
+              </property>
+            </property>
+            <property name="plugins" type="empty">
+              <property name="plugin-1" type="string" value="whiskermenu"/>
+              <property name="plugin-2" type="string" value="tasklist"/>
+              <property name="plugin-3" type="string" value="separator">
+                <property name="expand" type="bool" value="true"/>
+                <property name="style" type="uint" value="0"/>
+              </property>
+              <property name="plugin-4" type="string" value="systray"/>
+              <property name="plugin-5" type="string" value="pulseaudio"/>
+              <property name="plugin-6" type="string" value="clock"/>
+            </property>
+          </channel>
+          XML
+
+          cat > config/includes.chroot/usr/share/backgrounds/yildizos.svg <<'SVG'
+          <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
+            <defs><radialGradient id="g" cx="75%" cy="20%" r="80%">
+              <stop offset="0" stop-color="#3b2f7a"/><stop offset="1" stop-color="#0d1024"/>
+            </radialGradient></defs>
+            <rect width="1920" height="1080" fill="url(#g)"/>
+            <path d="M960 420l29 84 89 2-71 54 26 85-73-51-73 51 26-85-71-54 89-2z" fill="#7c8cff"/>
+          </svg>
+          SVG
+
+          cat > config/includes.chroot/usr/local/bin/yildizos-wallpaper <<'SH'
+          #!/bin/sh
+          sleep 4
+          for m in $(xrandr | awk '/ connected/{print $1}'); do
+            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor$m/workspace0/last-image" \
+              -n -t string -s /usr/share/backgrounds/yildizos.svg
+          done
+          SH
+
+          cat > $X/autostart/yildizos-wallpaper.desktop <<'DESK'
+          [Desktop Entry]
+          Type=Application
+          Name=YildizOS duvar kagidi
+          Exec=/usr/local/bin/yildizos-wallpaper
+          DESK
+
+          cat > $X/mimeapps.list <<'MIME'
+          [Default Applications]
+          application/x-ms-dos-executable=wine.desktop
+          application/x-msdownload=wine.desktop
+          application/vnd.microsoft.portable-executable=wine.desktop
+          MIME
+
+          cat > config/hooks/normal/9000-yildizos.hook.chroot <<'HOOK'
+          #!/bin/sh
+          set -e
+          # 32 bit Windows programlari icin
+          dpkg --add-architecture i386
+          apt-get update
+          apt-get install -y wine32:i386
+          # Guvenlik duvari (varsayilan: gelen baglantilar kapali)
+          sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+          systemctl enable ufw apparmor unattended-upgrades
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 3.0"/' /usr/lib/os-release
+          HOOK
+
+          chmod +x config/hooks/normal/9000-yildizos.hook.chroot config/includes.chroot/usr/local/bin/yildizos-wallpaper
+
+      - name: ISO üret
+        run: |
+          cd /build
+          lb build
+          mv ./*.iso yildizos-3.0.iso
+          sha256sum yildizos-3.0.iso > yildizos-3.0.iso.sha256
+
+      - name: ISO'yu yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: yildizos-iso
+          path: |
+            /build/yildizos-3.0.iso
+            /build/yildizos-3.0.iso.sha256
+          compression-level: 0
+          retention-days: 3
