@@ -1,4 +1,4 @@
-# YildizOS 3.2 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+# YildizOS 4.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
 name: YildizOS ISO
 on:
   workflow_dispatch:
@@ -32,6 +32,7 @@ jobs:
             --debian-installer none \
             --security true \
             --updates true \
+            --backports true \
             --iso-volume YILDIZOS \
             --bootappend-live "boot=live components noroot username=yildiz hostname=yildizos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul"
 
@@ -216,6 +217,61 @@ jobs:
           Exec=/usr/local/bin/yildizos-tema ilk
           DESK
 
+          # Cekirdek ve surucu yazilimlari backports deposundan
+          mkdir -p config/archives
+          printf 'Package: src:linux src:linux-signed-amd64 src:linux-base src:firmware-nonfree src:firmware-free\nPin: release n=trixie-backports\nPin-Priority: 990\n' > config/archives/yildizos.pref.chroot
+
+          cat > config/includes.chroot/usr/local/bin/yildizos-ozellestir <<'SH'
+          #!/bin/sh
+          # Kullanim: yildizos-ozellestir [tema|ikon|duvar|konum|boyut|yazi|dugme|simge|gelismis] [deger]
+          pick() { title="$1"; shift; zenity --list --title="YildizOS Ozellestir" --text="$title" --width=380 --height=460 \
+            --column=Kod --column=Secenek --hide-column=1 "$@"; }
+          num() { zenity --scale --title="YildizOS Ozellestir" --text="$1" --min-value="$2" --max-value="$3" --value="$4"; }
+          run() {
+            v="$2"
+            case "$1" in
+              tema) yildizos-tema $v ;;
+              ikon)
+                [ -n "$v" ] || v=$(pick "Ikon rengi" purple Mor orange Turuncu green Yesil standard Mavi red Kirmizi pink Pembe yellow Sari) || return 0
+                n=Tela-circle; [ "$v" = standard ] || n="$n-$v"
+                xfconf-query -c xsettings -p /Net/IconThemeName -s "$n-dark" ;;
+              duvar)
+                [ -n "$v" ] || v=$(zenity --file-selection --title="Duvar kagidi sec") || return 0
+                for p in $(xfconf-query -c xfce4-desktop -l | grep last-image); do
+                  xfconf-query -c xfce4-desktop -p "$p" -s "$v"
+                done ;;
+              konum)
+                [ -n "$v" ] || v=$(pick "Gorev cubugu nerede olsun?" alt Altta ust Ustte) || return 0
+                p=8; [ "$v" = ust ] && p=6
+                xfconf-query -c xfce4-panel -p /panels/panel-1/position -s "p=$p;x=0;y=0"
+                xfce4-panel -r ;;
+              boyut)
+                [ -n "$v" ] || v=$(num "Gorev cubugu yuksekligi" 28 80 44) || return 0
+                xfconf-query -c xfce4-panel -p /panels/panel-1/size -s "$v" ;;
+              yazi)
+                [ -n "$v" ] || v=$(num "Yazi boyutu" 8 18 10) || return 0
+                xfconf-query -c xsettings -p /Gtk/FontName -s "Inter $v" ;;
+              dugme)
+                [ -n "$v" ] || v=$(pick "Pencere dugmeleri" sag Sagda sol Solda) || return 0
+                l="O|HMC"; [ "$v" = sol ] && l="CMH|O"
+                xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "$l" ;;
+              simge)
+                [ -n "$v" ] || v=$(pick "Masaustu simgeleri" 2 Goster 0 Gizle) || return 0
+                xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s "$v" ;;
+              gelismis) xfce4-settings-manager & ;;
+            esac
+          }
+          if [ -n "$1" ]; then run "$1" "$2"; exit; fi
+          while s=$(pick "Neyi degistirmek istersin?" tema "Hazir temalar" ikon "Ikon rengi" duvar "Kendi duvar kagidin" \
+            konum "Gorev cubugu konumu" boyut "Gorev cubugu boyutu" yazi "Yazi boyutu" dugme "Pencere dugmeleri" \
+            simge "Masaustu simgeleri" gelismis "Tum Xfce ayarlari"); do
+            [ -n "$s" ] || break
+            run "$s"
+            [ "$s" = gelismis ] && break
+          done
+          SH
+          chmod +x config/includes.chroot/usr/local/bin/yildizos-ozellestir
+
           n=7
           while IFS='|' read -r f name icon cmd; do
             mkdir -p "$X/xfce4/panel/launcher-$n" config/includes.chroot/usr/share/applications
@@ -227,7 +283,7 @@ jobs:
           dosya|Dosyalar|system-file-manager|thunar
           terminal|Terminal|utilities-terminal|xfce4-terminal
           wifi|Wi-Fi ve Ag|network-wireless|xfce4-terminal --title=Wi-Fi -x nmtui
-          tema|Temalar|preferences-desktop-theme|yildizos-tema
+          tema|Ozellestir|preferences-desktop-theme|yildizos-ozellestir
           ITEMS
 
           cat > $X/mimeapps.list <<'MIME'
@@ -247,7 +303,7 @@ jobs:
           # Guvenlik duvari (varsayilan: gelen baglantilar kapali)
           sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
           systemctl enable ufw apparmor unattended-upgrades
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 3.2"/' /usr/lib/os-release
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 4.0"/' /usr/lib/os-release
           HOOK
 
           chmod +x config/hooks/normal/9000-yildizos.hook.chroot config/includes.chroot/usr/local/bin/yildizos-tema
@@ -256,21 +312,21 @@ jobs:
         run: |
           git clone -q https://github.com/vinceliuice/Tela-circle-icon-theme /tmp/tela
           git -C /tmp/tela checkout -q ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69
-          bash /tmp/tela/install.sh -c -d /build/config/includes.chroot/usr/share/icons standard purple orange green
+          bash /tmp/tela/install.sh -c -d /build/config/includes.chroot/usr/share/icons standard purple orange green red pink yellow
 
       - name: ISO üret
         run: |
           cd /build
           lb build
-          mv ./*.iso yildizos-3.2.iso
-          sha256sum yildizos-3.2.iso > yildizos-3.2.iso.sha256
+          mv ./*.iso yildizos-4.0.iso
+          sha256sum yildizos-4.0.iso > yildizos-4.0.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
           name: yildizos-iso
           path: |
-            /build/yildizos-3.2.iso
-            /build/yildizos-3.2.iso.sha256
+            /build/yildizos-4.0.iso
+            /build/yildizos-4.0.iso.sha256
           compression-level: 0
           retention-days: 3
