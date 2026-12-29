@@ -1,0 +1,13 @@
+name: kesif
+on:
+  push:
+    paths: [".github/workflows/kesif.yml"]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - run: |
+          apt-get update -qq && apt-get install -y -qq live-build >/dev/null
+          cd /usr/share/live/build/bootloaders; find . | sort
+          for f in */*.cfg */*.in; do echo "=== $f"; cat "$f"; done; true
