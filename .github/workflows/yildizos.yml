@@ -1,4 +1,4 @@
-# YildizOS 3.1 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+# YildizOS 3.2 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
 name: YildizOS ISO
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
       - name: Araçları kur
         run: |
           apt-get update
-          apt-get install -y live-build ca-certificates
+          apt-get install -y live-build ca-certificates git gtk-update-icon-cache
 
       - name: Sistemi hazırla
         shell: bash
@@ -90,7 +90,7 @@ jobs:
           <channel name="xsettings" version="1.0">
             <property name="Net" type="empty">
               <property name="ThemeName" type="string" value="Arc-Dark"/>
-              <property name="IconThemeName" type="string" value="Papirus-Dark"/>
+              <property name="IconThemeName" type="string" value="Tela-circle-purple-dark"/>
             </property>
             <property name="Gtk" type="empty">
               <property name="FontName" type="string" value="Inter 10"/>
@@ -181,17 +181,17 @@ jobs:
           # Kullanim: yildizos-tema [gece|gunbatimi|orman|okyanus|acik|ilk]
           t="$1"
           if [ -z "$t" ]; then
-            t=$(zenity --list --title="YildizOS Temalar" --text="Bir tema sec" --width=360 --height=320 \
+            t=$(zenity --list --title="YildizOS Temalar" --text="Bir tema sec" --width=360 --height=440 \
               --column=Kod --column=Tema --hide-column=1 \
               gece "Gece" gunbatimi "Gun Batimi" orman "Orman" okyanus "Okyanus" acik "Acik") || exit 0
           fi
           [ "$t" = ilk ] && { sleep 4; t=gece; }
           case "$t" in
-            gece) g=Arc-Dark; w=Arc-Dark; i=Papirus-Dark ;;
-            gunbatimi) g=Orchis-Dark; w=Arc-Dark; i=Papirus-Dark ;;
-            orman) g=Breeze-Dark; w=Arc-Dark; i=Papirus-Dark ;;
-            okyanus) g=Numix; w=Numix; i=Papirus ;;
-            acik) g=Greybird; w=Greybird; i=Papirus-Light ;;
+            gece) g=Arc-Dark; w=Arc-Dark; i=Tela-circle-purple-dark ;;
+            gunbatimi) g=Orchis-Dark; w=Arc-Dark; i=Tela-circle-orange-dark ;;
+            orman) g=Breeze-Dark; w=Arc-Dark; i=Tela-circle-green-dark ;;
+            okyanus) g=Numix; w=Numix; i=Tela-circle-dark ;;
+            acik) g=Greybird; w=Greybird; i=Tela-circle ;;
             *) exit 1 ;;
           esac
           xfconf-query -c xsettings -p /Net/ThemeName -s "$g"
@@ -247,24 +247,30 @@ jobs:
           # Guvenlik duvari (varsayilan: gelen baglantilar kapali)
           sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
           systemctl enable ufw apparmor unattended-upgrades
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 3.1"/' /usr/lib/os-release
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 3.2"/' /usr/lib/os-release
           HOOK
 
           chmod +x config/hooks/normal/9000-yildizos.hook.chroot config/includes.chroot/usr/local/bin/yildizos-tema
+
+      - name: İkon paketini ekle (Tela Circle, GPL-3.0)
+        run: |
+          git clone -q https://github.com/vinceliuice/Tela-circle-icon-theme /tmp/tela
+          git -C /tmp/tela checkout -q ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69
+          bash /tmp/tela/install.sh -c -d /build/config/includes.chroot/usr/share/icons standard purple orange green
 
       - name: ISO üret
         run: |
           cd /build
           lb build
-          mv ./*.iso yildizos-3.1.iso
-          sha256sum yildizos-3.1.iso > yildizos-3.1.iso.sha256
+          mv ./*.iso yildizos-3.2.iso
+          sha256sum yildizos-3.2.iso > yildizos-3.2.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
           name: yildizos-iso
           path: |
-            /build/yildizos-3.1.iso
-            /build/yildizos-3.1.iso.sha256
+            /build/yildizos-3.2.iso
+            /build/yildizos-3.2.iso.sha256
           compression-level: 0
           retention-days: 3
