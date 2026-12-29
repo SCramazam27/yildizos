@@ -77,7 +77,7 @@ jobs:
           zenity
           greybird-gtk-theme
           numix-gtk-theme
-          materia-gtk-theme
+          breeze-gtk-theme
           orchis-gtk-theme
           LIST
 
@@ -189,7 +189,7 @@ jobs:
           case "$t" in
             gece) g=Arc-Dark; w=Arc-Dark; i=Papirus-Dark ;;
             gunbatimi) g=Orchis-Dark; w=Arc-Dark; i=Papirus-Dark ;;
-            orman) g=Materia-dark; w=Arc-Dark; i=Papirus-Dark ;;
+            orman) g=Breeze-Dark; w=Arc-Dark; i=Papirus-Dark ;;
             okyanus) g=Numix; w=Numix; i=Papirus ;;
             acik) g=Greybird; w=Greybird; i=Papirus-Light ;;
             *) exit 1 ;;
