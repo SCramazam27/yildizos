@@ -1,4 +1,4 @@
-# YildizOS 4.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+# YildizOS 5.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
 name: YildizOS ISO
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
       - name: Araçları kur
         run: |
           apt-get update
-          apt-get install -y live-build ca-certificates git gtk-update-icon-cache
+          apt-get install -y live-build ca-certificates git gtk-update-icon-cache librsvg2-bin
 
       - name: Sistemi hazırla
         shell: bash
@@ -33,8 +33,9 @@ jobs:
             --security true \
             --updates true \
             --backports true \
+            --chroot-squashfs-compression-type zstd \
             --iso-volume YILDIZOS \
-            --bootappend-live "boot=live components noroot username=yildiz hostname=yildizos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul"
+            --bootappend-live "boot=live components noroot username=yildiz hostname=yildizos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
 
           cat > config/package-lists/yildizos.list.chroot <<'LIST'
           xorg
@@ -64,6 +65,36 @@ jobs:
           apparmor
           apparmor-utils
           unattended-upgrades
+          plymouth
+          plymouth-themes
+          systemd-zram-generator
+          earlyoom
+          mesa-vulkan-drivers
+          winetricks
+          fonts-noto-color-emoji
+          fonts-dejavu
+          fonts-liberation
+          geany
+          vlc
+          atril
+          xarchiver
+          thunar-archive-plugin
+          thunar-volman
+          zip
+          unzip
+          7zip
+          xfce4-screenshooter
+          galculator
+          xfce4-power-manager
+          gvfs-backends
+          gvfs-fuse
+          ntfs-3g
+          exfatprogs
+          blueman
+          git
+          curl
+          python3
+          jstest-gtk
           firmware-linux
           firmware-iwlwifi
           firmware-realtek
@@ -182,9 +213,9 @@ jobs:
           # Kullanim: yildizos-tema [gece|gunbatimi|orman|okyanus|acik|ilk]
           t="$1"
           if [ -z "$t" ]; then
-            t=$(zenity --list --title="YildizOS Temalar" --text="Bir tema sec" --width=360 --height=440 \
+            t=$(zenity --list --title="YildizOS Temalar" --text="Bir tema seç" --width=360 --height=440 \
               --column=Kod --column=Tema --hide-column=1 \
-              gece "Gece" gunbatimi "Gun Batimi" orman "Orman" okyanus "Okyanus" acik "Acik") || exit 0
+              gece "Gece" gunbatimi "Gün Batımı" orman "Orman" okyanus "Okyanus" acik "Açık") || exit 0
           fi
           [ "$t" = ilk ] && { sleep 4; t=gece; }
           case "$t" in
@@ -224,47 +255,47 @@ jobs:
           cat > config/includes.chroot/usr/local/bin/yildizos-ozellestir <<'SH'
           #!/bin/sh
           # Kullanim: yildizos-ozellestir [tema|ikon|duvar|konum|boyut|yazi|dugme|simge|gelismis] [deger]
-          pick() { title="$1"; shift; zenity --list --title="YildizOS Ozellestir" --text="$title" --width=380 --height=460 \
+          pick() { title="$1"; shift; zenity --list --title="YildizOS Özelleştir" --text="$title" --width=380 --height=460 \
             --column=Kod --column=Secenek --hide-column=1 "$@"; }
-          num() { zenity --scale --title="YildizOS Ozellestir" --text="$1" --min-value="$2" --max-value="$3" --value="$4"; }
+          num() { zenity --scale --title="YildizOS Özelleştir" --text="$1" --min-value="$2" --max-value="$3" --value="$4"; }
           run() {
             v="$2"
             case "$1" in
               tema) yildizos-tema $v ;;
               ikon)
-                [ -n "$v" ] || v=$(pick "Ikon rengi" purple Mor orange Turuncu green Yesil standard Mavi red Kirmizi pink Pembe yellow Sari) || return 0
+                [ -n "$v" ] || v=$(pick "İkon rengi" purple Mor orange Turuncu green Yeşil standard Mavi red Kırmızı pink Pembe yellow Sarı) || return 0
                 n=Tela-circle; [ "$v" = standard ] || n="$n-$v"
                 xfconf-query -c xsettings -p /Net/IconThemeName -s "$n-dark" ;;
               duvar)
-                [ -n "$v" ] || v=$(zenity --file-selection --title="Duvar kagidi sec") || return 0
+                [ -n "$v" ] || v=$(zenity --file-selection --title="Duvar kâğıdı seç") || return 0
                 for p in $(xfconf-query -c xfce4-desktop -l | grep last-image); do
                   xfconf-query -c xfce4-desktop -p "$p" -s "$v"
                 done ;;
               konum)
-                [ -n "$v" ] || v=$(pick "Gorev cubugu nerede olsun?" alt Altta ust Ustte) || return 0
+                [ -n "$v" ] || v=$(pick "Görev çubuğu nerede olsun?" alt Altta ust Üstte) || return 0
                 p=8; [ "$v" = ust ] && p=6
                 xfconf-query -c xfce4-panel -p /panels/panel-1/position -s "p=$p;x=0;y=0"
                 xfce4-panel -r ;;
               boyut)
-                [ -n "$v" ] || v=$(num "Gorev cubugu yuksekligi" 28 80 44) || return 0
+                [ -n "$v" ] || v=$(num "Görev çubuğu yüksekliği" 28 80 44) || return 0
                 xfconf-query -c xfce4-panel -p /panels/panel-1/size -s "$v" ;;
               yazi)
-                [ -n "$v" ] || v=$(num "Yazi boyutu" 8 18 10) || return 0
+                [ -n "$v" ] || v=$(num "Yazı boyutu" 8 18 10) || return 0
                 xfconf-query -c xsettings -p /Gtk/FontName -s "Inter $v" ;;
               dugme)
-                [ -n "$v" ] || v=$(pick "Pencere dugmeleri" sag Sagda sol Solda) || return 0
+                [ -n "$v" ] || v=$(pick "Pencere düğmeleri" sag Sağda sol Solda) || return 0
                 l="O|HMC"; [ "$v" = sol ] && l="CMH|O"
                 xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "$l" ;;
               simge)
-                [ -n "$v" ] || v=$(pick "Masaustu simgeleri" 2 Goster 0 Gizle) || return 0
+                [ -n "$v" ] || v=$(pick "Masaüstü simgeleri" 2 Göster 0 Gizle) || return 0
                 xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s "$v" ;;
               gelismis) xfce4-settings-manager & ;;
             esac
           }
           if [ -n "$1" ]; then run "$1" "$2"; exit; fi
-          while s=$(pick "Neyi degistirmek istersin?" tema "Hazir temalar" ikon "Ikon rengi" duvar "Kendi duvar kagidin" \
-            konum "Gorev cubugu konumu" boyut "Gorev cubugu boyutu" yazi "Yazi boyutu" dugme "Pencere dugmeleri" \
-            simge "Masaustu simgeleri" gelismis "Tum Xfce ayarlari"); do
+          while s=$(pick "Neyi değiştirmek istersin?" tema "Hazir temalar" ikon "İkon rengi" duvar "Kendi duvar kâğıdın" \
+            konum "Görev çubuğu konumu" boyut "Görev çubuğu boyutu" yazi "Yazı boyutu" dugme "Pencere düğmeleri" \
+            simge "Masaüstü simgeleri" gelismis "Tüm Xfce ayarları"); do
             [ -n "$s" ] || break
             run "$s"
             [ "$s" = gelismis ] && break
@@ -279,11 +310,11 @@ jobs:
               | tee "$X/xfce4/panel/launcher-$n/$f.desktop" > "config/includes.chroot/usr/share/applications/yildizos-$f.desktop"
             n=$((n+1))
           done <<'ITEMS'
-          web|Tarayici|firefox-esr|firefox-esr
+          web|Tarayıcı|firefox-esr|firefox-esr
           dosya|Dosyalar|system-file-manager|thunar
           terminal|Terminal|utilities-terminal|xfce4-terminal
-          wifi|Wi-Fi ve Ag|network-wireless|xfce4-terminal --title=Wi-Fi -x nmtui
-          tema|Ozellestir|preferences-desktop-theme|yildizos-ozellestir
+          wifi|Wi-Fi ve Ağ|network-wireless|xfce4-terminal --title=Wi-Fi -x nmtui
+          tema|Özelleştir|preferences-desktop-theme|yildizos-ozellestir
           ITEMS
 
           cat > $X/mimeapps.list <<'MIME'
@@ -292,6 +323,81 @@ jobs:
           application/x-msdownload=wine.desktop
           application/vnd.microsoft.portable-executable=wine.desktop
           MIME
+
+          # --- Acilis: logsuz acilis ekrani ---
+          T=config/includes.chroot/usr/share/plymouth/themes/yildizos
+          mkdir -p $T config/includes.chroot/etc/systemd config/includes.chroot/etc/plymouth
+          printf '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><path d="M160 20l23 67 71 2-57 43 21 68-58-41-58 41 21-68-57-43 71-2z" fill="#7c8cff"/><text x="160" y="232" font-family="DejaVu Sans" font-size="34" font-weight="bold" fill="#eef0ff" text-anchor="middle">YildizOS</text></svg>' | rsvg-convert -o $T/logo.png
+          printf '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><circle cx="7" cy="7" r="6" fill="#aab4ff"/></svg>' | rsvg-convert -o $T/dot.png
+          cat > $T/yildizos.plymouth <<'PLY'
+          [Plymouth Theme]
+          Name=YildizOS
+          ModuleName=script
+
+          [script]
+          ImageDir=/usr/share/plymouth/themes/yildizos
+          ScriptFile=/usr/share/plymouth/themes/yildizos/yildizos.script
+          PLY
+          cat > $T/yildizos.script <<'PLS'
+          Window.SetBackgroundTopColor(0.05, 0.06, 0.14);
+          Window.SetBackgroundBottomColor(0.05, 0.06, 0.14);
+          logo.image = Image("logo.png");
+          logo.sprite = Sprite(logo.image);
+          logo.sprite.SetPosition(Window.GetWidth() / 2 - logo.image.GetWidth() / 2, Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 30, 1);
+          dot = Image("dot.png");
+          for (i = 0; i < 5; i++) {
+            d[i] = Sprite(dot);
+            d[i].SetPosition(Window.GetWidth() / 2 - 67 + i * 30, Window.GetHeight() / 2 + 130, 1);
+          }
+          n = 0;
+          fun refresh() {
+            n++;
+            for (i = 0; i < 5; i++) {
+              if (Math.Int(n / 8) % 5 == i) d[i].SetOpacity(1); else d[i].SetOpacity(0.25);
+            }
+          }
+          Plymouth.SetRefreshFunction(refresh);
+          PLS
+          printf '[Daemon]\nTheme=yildizos\nShowDelay=0\n' > config/includes.chroot/etc/plymouth/plymouthd.conf
+          # --- Donmaya karsi: sikistirilmis bellek ---
+          printf '[zram0]\nzram-size = min(ram / 2, 4096)\ncompression-algorithm = zstd\n' > config/includes.chroot/etc/systemd/zram-generator.conf
+
+          # --- Acilis menusu ---
+          cp -a /usr/share/live/build/bootloaders config/bootloaders
+          B=config/bootloaders
+          sed -i 's/^timeout 0/timeout 30/' $B/isolinux/isolinux.cfg
+          sed -i 's/Live system (@FLAVOUR@ fail-safe mode)/YildizOS (guvenli mod)/; s/\^Live system (@FLAVOUR@)/^YildizOS/' $B/syslinux_common/live.cfg.in
+          sed -i 's/menu title Boot menu/menu title YildizOS/' $B/syslinux_common/menu.cfg
+          sed -i 's/menu tabmsg .*/menu tabmsg Enter: baslat/' $B/syslinux_common/stdmenu.cfg
+          sed -i '/^insmod play/d; /^play /d' $B/grub-pc/config.cfg
+          echo 'set timeout=3' >> $B/grub-pc/config.cfg
+          sed -i 's/title-text: .*/title-text: "YildizOS"/' $B/grub-pc/live-theme/theme.txt
+          rm -f $B/splash.svg
+          printf '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#0d1024"/><path d="M320 40l23 67 71 2-57 43 21 68-58-41-58 41 21-68-57-43 71-2z" fill="#7c8cff"/></svg>\n' > $B/splash.svg
+          cat > config/hooks/normal/9500-menu.hook.binary <<'HB'
+          #!/bin/sh
+          [ -f boot/grub/grub.cfg ] && sed -i 's/Live system (amd64 fail-safe mode)/YildizOS (guvenli mod)/; s/Live system (amd64)/YildizOS/' boot/grub/grub.cfg
+          exit 0
+          HB
+          chmod +x config/hooks/normal/9500-menu.hook.binary
+
+          # --- Oyun sunucusu ve hos geldin ekrani ---
+          cat > config/includes.chroot/usr/local/bin/yildizos-sunucu <<'SH'
+          #!/bin/sh
+          # Secilen klasoru yalnizca bu bilgisayara acik yerel sunucuda calistirir
+          d=$(zenity --file-selection --directory --title="Oyun klasörünü seç") || exit 0
+          xfce4-terminal --title="Oyun sunucusu (kapatınca durur)" -x python3 -m http.server 8000 --bind 127.0.0.1 --directory "$d" &
+          sleep 2
+          firefox-esr http://127.0.0.1:8000/
+          SH
+          cat > config/includes.chroot/usr/local/bin/yildizos-hosgeldin <<'SH'
+          #!/bin/sh
+          sleep 6
+          zenity --info --width=420 --title="YildizOS'a hoş geldin" --text="Görev çubuğundan:\n• Tarayıcı, Dosyalar, Terminal\n• Wi-Fi ve Ağ\n• Özelleştir (temalar, ikonlar, görev çubuğu)\n\nBaşlat menüsünden:\n• Oyun Sunucusu, Geany, VLC, hesap makinesi\n• Windows programı: .exe dosyasına çift tıkla\n\nDikkat: Bu canlı sistem. Kapatınca dosyaların silinir, önemli olanları USB'ye kaydet."
+          SH
+          printf '[Desktop Entry]\nType=Application\nName=Oyun Sunucusu\nIcon=applications-games\nExec=yildizos-sunucu\nCategories=Development;Game;\n' > config/includes.chroot/usr/share/applications/yildizos-sunucu.desktop
+          printf '[Desktop Entry]\nType=Application\nName=Hos geldin\nExec=yildizos-hosgeldin\n' > $X/autostart/yildizos-hosgeldin.desktop
+          chmod +x config/includes.chroot/usr/local/bin/yildizos-sunucu config/includes.chroot/usr/local/bin/yildizos-hosgeldin
 
           cat > config/hooks/normal/9000-yildizos.hook.chroot <<'HOOK'
           #!/bin/sh
@@ -303,7 +409,10 @@ jobs:
           # Guvenlik duvari (varsayilan: gelen baglantilar kapali)
           sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
           systemctl enable ufw apparmor unattended-upgrades
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 4.0"/' /usr/lib/os-release
+          # Daha hizli acilis: canli sistemde gereksiz isler
+          systemctl mask NetworkManager-wait-online.service man-db.timer e2scrub_all.timer e2scrub_reap.service
+          plymouth-set-default-theme yildizos
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 5.0"/' /usr/lib/os-release
           HOOK
 
           chmod +x config/hooks/normal/9000-yildizos.hook.chroot config/includes.chroot/usr/local/bin/yildizos-tema
@@ -318,15 +427,15 @@ jobs:
         run: |
           cd /build
           lb build
-          mv ./*.iso yildizos-4.0.iso
-          sha256sum yildizos-4.0.iso > yildizos-4.0.iso.sha256
+          mv ./*.iso yildizos-5.0.iso
+          sha256sum yildizos-5.0.iso > yildizos-5.0.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
           name: yildizos-iso
           path: |
-            /build/yildizos-4.0.iso
-            /build/yildizos-4.0.iso.sha256
+            /build/yildizos-5.0.iso
+            /build/yildizos-5.0.iso.sha256
           compression-level: 0
           retention-days: 3
