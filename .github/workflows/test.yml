@@ -1,0 +1,60 @@
+# ISO'yu sanal makinede acip ekran goruntulerini test-sonuc dalina yazar.
+name: ISO testi
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/test.yml"]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: yildizos-iso
+          run-id: 52379411929
+          github-token: ${{ github.token }}
+          path: iso
+      - name: QEMU kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 imagemagick
+          sudo chmod 666 /dev/kvm || true
+      - name: Kontrol et ve ac
+        run: |
+          mkdir -p out
+          (cd iso && sha256sum -c *.sha256) 2>&1 | tee out/sha256.txt
+          cat > /tmp/boot.py <<'PY'
+          import subprocess, time, os
+          acc = ["-enable-kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK) else []
+          q = subprocess.Popen(["qemu-system-x86_64", *acc, "-m", "2048", "-smp", "2", "-vga", "std",
+              "-cdrom", "iso/yildizos-3.0.iso", "-boot", "d", "-display", "none", "-monitor", "stdio"],
+              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
+          def cmd(c):
+              q.stdin.write(c + "\n"); q.stdin.flush()
+          start = time.time()
+          def shot(t):
+              time.sleep(max(0, start + t - time.time()))
+              cmd(f"screendump out/t{t:03}.ppm"); time.sleep(2)
+          shot(12)
+          cmd("sendkey ret")
+          for t in (30, 60, 120, 210):
+              shot(t)
+          cmd("quit"); q.wait(timeout=30)
+          print("kvm" if acc else "tcg", file=open("out/mod.txt", "w"))
+          PY
+          python3 /tmp/boot.py
+          for f in out/*.ppm; do convert "$f" "${f%.ppm}.png"; rm "$f"; done
+      - name: Sonuclari yaz
+        if: always()
+        run: |
+          cd out
+          git init -q -b test-sonuc
+          git add .
+          git -c user.name=test -c user.email=test@users.noreply.github.com commit -qm "test sonucu"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-sonuc
