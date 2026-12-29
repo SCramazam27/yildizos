@@ -2,14 +2,15 @@
 name: ISO testi
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [".github/workflows/test.yml"]
+  workflow_run:
+    workflows: ["YildizOS ISO"]
+    types: [completed]
 permissions:
   actions: read
   contents: write
 jobs:
   test:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -17,7 +18,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: yildizos-iso
-          run-id: 52379411929
+          run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
           path: iso
       - name: QEMU kur
@@ -33,7 +34,7 @@ jobs:
           import subprocess, time, os
           acc = ["-enable-kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK) else []
           q = subprocess.Popen(["qemu-system-x86_64", *acc, "-m", "2048", "-smp", "2", "-vga", "std",
-              "-cdrom", "iso/yildizos-3.0.iso", "-boot", "d", "-display", "none", "-monitor", "stdio"],
+              "-cdrom", "iso/yildizos-3.1.iso", "-boot", "d", "-display", "none", "-monitor", "stdio"],
               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
           def cmd(c):
               q.stdin.write(c + "\n"); q.stdin.flush()
@@ -43,8 +44,24 @@ jobs:
               cmd(f"screendump out/t{t:03}.ppm"); time.sleep(2)
           shot(12)
           cmd("sendkey ret")
-          for t in (30, 60, 120, 210):
-              shot(t)
+          shot(100)
+          # Turkce Q klavye: i = apostrophe, - = equal, . = slash
+          keys = {"i": "apostrophe", "-": "equal", ".": "slash", " ": "spc"}
+          def run(text):
+              cmd("sendkey alt-f2"); time.sleep(5)
+              for c in text:
+                  cmd("sendkey " + keys.get(c, c)); time.sleep(0.15)
+              time.sleep(1); cmd("sendkey ret")
+          def step(text, wait, name):
+              run(text); time.sleep(wait)
+              cmd(f"screendump out/{name}.ppm"); time.sleep(3)
+          step("yildizos-tema gunbatimi", 8, "a-gunbatimi")
+          step("yildizos-tema acik", 8, "b-acik")
+          step("yildizos-tema", 8, "c-temalar")
+          cmd("sendkey esc"); time.sleep(3)
+          step("firefox-esr example.com", 40, "d-firefox")
+          cmd("sendkey alt-f4"); time.sleep(5)
+          step("xfce4-terminal -x nmtui", 10, "e-wifi")
           cmd("quit"); q.wait(timeout=30)
           print("kvm" if acc else "tcg", file=open("out/mod.txt", "w"))
           PY

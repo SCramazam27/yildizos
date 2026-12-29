@@ -1,4 +1,4 @@
-# YildizOS 3.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+# YildizOS 3.1 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
 name: YildizOS ISO
 on:
   workflow_dispatch:
@@ -67,6 +67,18 @@ jobs:
           firmware-iwlwifi
           firmware-realtek
           firmware-atheros
+          firmware-brcm80211
+          firmware-mediatek
+          firmware-misc-nonfree
+          wireless-regdb
+          wpasupplicant
+          iw
+          rfkill
+          zenity
+          greybird-gtk-theme
+          numix-gtk-theme
+          materia-gtk-theme
+          orchis-gtk-theme
           LIST
 
           X=config/includes.chroot/etc/skel/.config
@@ -109,6 +121,11 @@ jobs:
                 <property name="size" type="uint" value="44"/>
                 <property name="plugin-ids" type="array">
                   <value type="int" value="1"/>
+                  <value type="int" value="7"/>
+                  <value type="int" value="8"/>
+                  <value type="int" value="9"/>
+                  <value type="int" value="10"/>
+                  <value type="int" value="11"/>
                   <value type="int" value="2"/>
                   <value type="int" value="3"/>
                   <value type="int" value="4"/>
@@ -118,7 +135,25 @@ jobs:
               </property>
             </property>
             <property name="plugins" type="empty">
-              <property name="plugin-1" type="string" value="whiskermenu"/>
+              <property name="plugin-1" type="string" value="whiskermenu">
+                <property name="button-title" type="string" value="Başlat"/>
+                <property name="show-button-title" type="bool" value="true"/>
+              </property>
+              <property name="plugin-7" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="web.desktop"/></property>
+              </property>
+              <property name="plugin-8" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="dosya.desktop"/></property>
+              </property>
+              <property name="plugin-9" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="terminal.desktop"/></property>
+              </property>
+              <property name="plugin-10" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="wifi.desktop"/></property>
+              </property>
+              <property name="plugin-11" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="tema.desktop"/></property>
+              </property>
               <property name="plugin-2" type="string" value="tasklist"/>
               <property name="plugin-3" type="string" value="separator">
                 <property name="expand" type="bool" value="true"/>
@@ -141,21 +176,59 @@ jobs:
           </svg>
           SVG
 
-          cat > config/includes.chroot/usr/local/bin/yildizos-wallpaper <<'SH'
+          cat > config/includes.chroot/usr/local/bin/yildizos-tema <<'SH'
           #!/bin/sh
-          sleep 4
+          # Kullanim: yildizos-tema [gece|gunbatimi|orman|okyanus|acik|ilk]
+          t="$1"
+          if [ -z "$t" ]; then
+            t=$(zenity --list --title="YildizOS Temalar" --text="Bir tema sec" --width=360 --height=320 \
+              --column=Kod --column=Tema --hide-column=1 \
+              gece "Gece" gunbatimi "Gun Batimi" orman "Orman" okyanus "Okyanus" acik "Acik") || exit 0
+          fi
+          [ "$t" = ilk ] && { sleep 4; t=gece; }
+          case "$t" in
+            gece) g=Arc-Dark; w=Arc-Dark; i=Papirus-Dark ;;
+            gunbatimi) g=Orchis-Dark; w=Arc-Dark; i=Papirus-Dark ;;
+            orman) g=Materia-dark; w=Arc-Dark; i=Papirus-Dark ;;
+            okyanus) g=Numix; w=Numix; i=Papirus ;;
+            acik) g=Greybird; w=Greybird; i=Papirus-Light ;;
+            *) exit 1 ;;
+          esac
+          xfconf-query -c xsettings -p /Net/ThemeName -s "$g"
+          xfconf-query -c xsettings -p /Net/IconThemeName -s "$i"
+          xfconf-query -c xfwm4 -p /general/theme -s "$w"
           for m in $(xrandr | awk '/ connected/{print $1}'); do
             xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor$m/workspace0/last-image" \
-              -n -t string -s /usr/share/backgrounds/yildizos.svg
+              -n -t string -s "/usr/share/backgrounds/yildizos-$t.svg"
           done
           SH
 
-          cat > $X/autostart/yildizos-wallpaper.desktop <<'DESK'
+          for t in "gece #3b2f7a #0d1024 #7c8cff" "gunbatimi #d9774f #1c1037 #ffd08a" "orman #1d7a55 #04140f #8ff0b0" "okyanus #1a78a8 #03182b #8fe3ff" "acik #ffffff #b9c6f2 #4c5fd5"; do
+            set -- $t
+            printf '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><radialGradient id="g" cx="75%%" cy="20%%" r="85%%"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></radialGradient></defs><rect width="1920" height="1080" fill="url(#g)"/><path d="M960 420l29 84 89 2-71 54 26 85-73-51-73 51 26-85-71-54 89-2z" fill="%s"/></svg>\n' "$2" "$3" "$4" \
+              > "config/includes.chroot/usr/share/backgrounds/yildizos-$1.svg"
+          done
+
+          cat > $X/autostart/yildizos-tema.desktop <<'DESK'
           [Desktop Entry]
           Type=Application
-          Name=YildizOS duvar kagidi
-          Exec=/usr/local/bin/yildizos-wallpaper
+          Name=YildizOS tema
+          Exec=/usr/local/bin/yildizos-tema ilk
           DESK
+
+          n=7
+          while IFS='|' read -r f name icon cmd; do
+            mkdir -p "$X/xfce4/panel/launcher-$n" config/includes.chroot/usr/share/applications
+            printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=%s\nCategories=Utility;\n' "$name" "$icon" "$cmd" \
+              | tee "$X/xfce4/panel/launcher-$n/$f.desktop" > "config/includes.chroot/usr/share/applications/yildizos-$f.desktop"
+            n=$((n+1))
+          done <<'ITEMS'
+          web|Tarayici|firefox-esr|firefox-esr
+          dosya|Dosyalar|system-file-manager|thunar
+          terminal|Terminal|utilities-terminal|xfce4-terminal
+          wifi|Wi-Fi ve Ag|network-wireless|xfce4-terminal --title=Wi-Fi -x nmtui
+          tema|Temalar|preferences-desktop-theme|yildizos-tema
+          ITEMS
 
           cat > $X/mimeapps.list <<'MIME'
           [Default Applications]
@@ -174,24 +247,24 @@ jobs:
           # Guvenlik duvari (varsayilan: gelen baglantilar kapali)
           sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
           systemctl enable ufw apparmor unattended-upgrades
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 3.0"/' /usr/lib/os-release
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 3.1"/' /usr/lib/os-release
           HOOK
 
-          chmod +x config/hooks/normal/9000-yildizos.hook.chroot config/includes.chroot/usr/local/bin/yildizos-wallpaper
+          chmod +x config/hooks/normal/9000-yildizos.hook.chroot config/includes.chroot/usr/local/bin/yildizos-tema
 
       - name: ISO üret
         run: |
           cd /build
           lb build
-          mv ./*.iso yildizos-3.0.iso
-          sha256sum yildizos-3.0.iso > yildizos-3.0.iso.sha256
+          mv ./*.iso yildizos-3.1.iso
+          sha256sum yildizos-3.1.iso > yildizos-3.1.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
           name: yildizos-iso
           path: |
-            /build/yildizos-3.0.iso
-            /build/yildizos-3.0.iso.sha256
+            /build/yildizos-3.1.iso
+            /build/yildizos-3.1.iso.sha256
           compression-level: 0
           retention-days: 3
