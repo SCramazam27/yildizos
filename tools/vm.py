@@ -17,9 +17,16 @@ class VM:
         self._qmp("qmp_capabilities")
 
     def _conn(self, path):
-        s = socket.socket(socket.AF_UNIX)
-        s.connect(path)
-        return s
+        for _ in range(100):
+            if self.q.poll() is not None:
+                raise SystemExit("QEMU kapandi: %s" % self.q.returncode)
+            try:
+                s = socket.socket(socket.AF_UNIX)
+                s.connect(path)
+                return s
+            except OSError:
+                time.sleep(0.2)
+        raise SystemExit("QEMU soketi yok: " + path)
 
     def _qmp(self, cmd, **a):
         self.qmpf.write(json.dumps({"execute": cmd, "arguments": a}) + "\n")
