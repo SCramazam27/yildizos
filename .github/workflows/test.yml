@@ -4,17 +4,20 @@ on:
   workflow_run:
     workflows: ["RamOS ISO"]
     types: [completed]
+  push:
+    branches: [main]
+    paths: [".github/workflows/test.yml"]
 permissions:
   actions: read
   contents: write
 jobs:
   test:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
       - uses: actions/download-artifact@v4
-        with: {name: ramos-iso, run-id: "${{ github.event.workflow_run.id }}", github-token: "${{ github.token }}", path: iso}
+        with: {name: ramos-iso, run-id: "${{ github.event.workflow_run.id || 52687146354 }}", github-token: "${{ github.token }}", path: iso}
       - uses: actions/download-artifact@v4
         with: {name: yildizos-iso, run-id: 52599360578, github-token: "${{ github.token }}", path: eski}
       - name: QEMU kur
@@ -54,14 +57,13 @@ jobs:
                   run(text); time.sleep(wait); shot(name)
                   if kill: run("pkill " + kill); time.sleep(4)
               run("xfce4-popup-whiskermenu"); time.sleep(5); shot("b-baslat"); cmd("sendkey esc"); time.sleep(5)
-              step("xfce4-terminal -H -x systemd-analyze", 10, "c-analiz", "systemd-analyze")
-              cmd("sendkey alt-f4"); time.sleep(4)
+              step("xfce4-terminal --hold -x systemd-analyze", 10, "c-analiz", "systemd-analyze")
               step("ramos-guvenlik", 8, "d-guvenlik", "zenity")
               step("gnome-software", 150, "e-magaza", "gnome-software")
-              step("xfce4-terminal -H -x flatpak install --user -y flathub-verified org.gnome.Calculator", 300, "f-kurulum")
-              cmd("sendkey alt-f4"); time.sleep(4)
+              step("xfce4-terminal --hold -x flatpak install --user -y flathub-verified org.gnome.Calculator", 300, "f-kurulum")
+              run("pkill xfce4-terminal"); time.sleep(4)
               step("flatpak run org.gnome.Calculator", 30, "g-hesap")
-              cmd("sendkey alt-f4"); time.sleep(4)
+              run("pkill gnome-calculator"); time.sleep(4)
               step("ramos-tema acik", 8, "h-acik")
               step("dm-tool lock", 8, "i-kilit")
           if mode == "uefi":
