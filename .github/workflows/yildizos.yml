@@ -35,7 +35,7 @@ jobs:
             --backports true \
             --chroot-squashfs-compression-type zstd \
             --iso-volume RAMOS \
-            --bootappend-live "boot=live nocomponents=locales,tzdata,keyboard-configuration noroot username=ramos hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
+            --bootappend-live "boot=live nocomponents=locales,tzdata,keyboard-configuration noroot username=ramos user-fullname=RamOS hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
 
           cat > config/package-lists/ramos.list.chroot <<'LIST'
           xorg
@@ -196,6 +196,7 @@ jobs:
                 <property name="view-mode" type="int" value="0"/>
                 <property name="launcher-icon-size" type="int" value="4"/>
                 <property name="position-search-alternate" type="bool" value="false"/>
+                <property name="favorites" type="array"><value type="string" value="firefox-esr.desktop"/><value type="string" value="thunar.desktop"/><value type="string" value="org.gnome.Software.desktop"/><value type="string" value="xfce4-terminal.desktop"/><value type="string" value="geany.desktop"/><value type="string" value="vlc.desktop"/><value type="string" value="atril.desktop"/><value type="string" value="galculator.desktop"/><value type="string" value="ramos-tema.desktop"/><value type="string" value="ramos-guvenlik.desktop"/><value type="string" value="ramos-wifi.desktop"/><value type="string" value="ramos-sunucu.desktop"/></property>
               </property>
               <property name="plugin-2" type="string" value="docklike"/>
               <property name="plugin-3" type="string" value="separator">
@@ -463,8 +464,29 @@ jobs:
           echo Europe/Istanbul > /etc/timezone
           sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
           systemctl mask ModemManager.service
+          # Acilista varsayilan Xfce duvar kagidi gorunmesin
+          for f in /usr/share/backgrounds/xfce/*; do cp /usr/share/backgrounds/ramos-gece.png "$f"; done
           HOOK
           chmod +x config/hooks/normal/9100-magaza.hook.chroot
+
+          # --- Kilit ekrani ---
+          mkdir -p config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d config/includes.chroot/etc/initramfs-tools/hooks config/includes.chroot/etc/initramfs-tools/conf.d
+          printf '[greeter]\ntheme-name=Fluent-round-Dark\nicon-theme-name=Fluent-dark\nfont-name=Inter 11\nbackground=/usr/share/backgrounds/ramos-gece.png\nuser-background=false\n' \
+            > config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/90-ramos.conf
+          # --- Kucuk acilis dosyasi: buyuk ekran karti suruculeri sistem acildiktan sonra yuklenir ---
+          echo 'COMPRESS=zstd' > config/includes.chroot/etc/initramfs-tools/conf.d/ramos
+          cat > config/includes.chroot/etc/initramfs-tools/hooks/zz-ramos-kucult <<'HK'
+          #!/bin/sh
+          PREREQ="plymouth"
+          prereqs() { echo "$PREREQ"; }
+          case "$1" in prereqs) prereqs; exit 0 ;; esac
+          for d in amdgpu radeon nvidia i915; do
+            rm -rf "$DESTDIR/usr/lib/firmware/$d" "$DESTDIR/lib/firmware/$d"
+          done
+          find "$DESTDIR" \( -path '*/drivers/gpu/drm/amd' -o -path '*/drivers/gpu/drm/nouveau' -o -path '*/drivers/gpu/drm/radeon' -o -path '*/drivers/gpu/drm/i915' -o -path '*/drivers/gpu/drm/xe' \) -prune -exec rm -rf {} +
+          depmod -b "$DESTDIR" "$version"
+          HK
+          chmod +x config/includes.chroot/etc/initramfs-tools/hooks/zz-ramos-kucult
 
           cat > config/hooks/normal/9000-ramos.hook.chroot <<'HOOK'
           #!/bin/sh
@@ -507,6 +529,7 @@ jobs:
         run: |
           cd /build
           lb build
+          ls -l binary/live/ || true
           mv ./*.iso ramos-6.0.iso
           sha256sum ramos-6.0.iso > ramos-6.0.iso.sha256
 

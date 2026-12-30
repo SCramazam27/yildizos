@@ -50,15 +50,20 @@ jobs:
               time.sleep(1); cmd("sendkey ret")
           if mode == "bios":
               cmd("sendkey ret"); time.sleep(3); shot("a-masaustu")
-              def step(text, wait, name, close="alt-f4"):
-                  run(text); time.sleep(wait); shot(name); cmd("sendkey " + close); time.sleep(4)
-              step("xfce4-popup-whiskermenu", 5, "b-baslat", "esc")
-              step("xfce4-terminal -H -x systemd-analyze blame", 8, "c-blame")
-              step("ramos-guvenlik", 8, "d-guvenlik", "esc")
-              step("gnome-software", 120, "e-magaza")
+              def step(text, wait, name, kill=None):
+                  run(text); time.sleep(wait); shot(name)
+                  if kill: run("pkill " + kill); time.sleep(4)
+              run("xfce4-popup-whiskermenu"); time.sleep(5); shot("b-baslat"); cmd("sendkey esc"); time.sleep(5)
+              step("xfce4-terminal -H -x systemd-analyze", 10, "c-analiz", "systemd-analyze")
+              cmd("sendkey alt-f4"); time.sleep(4)
+              step("ramos-guvenlik", 8, "d-guvenlik", "zenity")
+              step("gnome-software", 150, "e-magaza", "gnome-software")
               step("xfce4-terminal -H -x flatpak install --user -y flathub-verified org.gnome.Calculator", 300, "f-kurulum")
+              cmd("sendkey alt-f4"); time.sleep(4)
               step("flatpak run org.gnome.Calculator", 30, "g-hesap")
-              step("ramos-tema acik", 8, "h-acik", "esc")
+              cmd("sendkey alt-f4"); time.sleep(4)
+              step("ramos-tema acik", 8, "h-acik")
+              step("dm-tool lock", 8, "i-kilit")
           if mode == "uefi":
               time.sleep(max(0, start + 200 - time.time())); shot("z-uefi-200")
           cmd("quit"); q.wait(timeout=60)
