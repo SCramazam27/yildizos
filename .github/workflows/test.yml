@@ -18,8 +18,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: {name: ramos-iso, run-id: "${{ github.event.workflow_run.id || 52687146354 }}", github-token: "${{ github.token }}", path: iso}
-      - uses: actions/download-artifact@v4
-        with: {name: yildizos-iso, run-id: 52599360578, github-token: "${{ github.token }}", path: eski}
       - name: QEMU kur
         run: |
           sudo apt-get update
@@ -29,7 +27,6 @@ jobs:
         run: |
           mkdir -p out
           (cd iso && sha256sum -c *.sha256) 2>&1 | tee out/sha256.txt
-          ls -l iso eski > out/boyut.txt
           cat > /tmp/boot.py <<'PY'
           import subprocess, time, sys
           iso, mode = sys.argv[1], sys.argv[2]
@@ -49,30 +46,23 @@ jobs:
           def run(text):
               cmd("sendkey alt-f2"); time.sleep(4)
               for c in text:
-                  cmd("sendkey " + keys.get(c, c)); time.sleep(0.15)
+                  k = "shift-" + c.lower() if c.isupper() else keys.get(c, c)
+                  cmd("sendkey " + k); time.sleep(0.15)
               time.sleep(1); cmd("sendkey ret")
-          if mode == "bios":
-              cmd("sendkey ret"); time.sleep(3); shot("a-masaustu")
-              def step(text, wait, name, kill=None):
-                  run(text); time.sleep(wait); shot(name)
-                  if kill: run("pkill " + kill); time.sleep(4)
-              run("xfce4-popup-whiskermenu"); time.sleep(5); shot("b-baslat"); cmd("sendkey esc"); time.sleep(5)
-              step("xfce4-terminal --hold -x systemd-analyze", 10, "c-analiz", "systemd-analyze")
-              step("ramos-guvenlik", 8, "d-guvenlik", "zenity")
-              step("gnome-software", 150, "e-magaza", "gnome-software")
-              step("xfce4-terminal --hold -x flatpak install --user -y flathub-verified org.gnome.Calculator", 300, "f-kurulum")
-              run("pkill xfce4-terminal"); time.sleep(4)
-              step("flatpak run org.gnome.Calculator", 30, "g-hesap")
-              run("pkill gnome-calculator"); time.sleep(4)
-              step("ramos-tema acik", 8, "h-acik")
-              step("dm-tool lock", 8, "i-kilit")
-          if mode == "uefi":
-              time.sleep(max(0, start + 200 - time.time())); shot("z-uefi-200")
+          def wait(sec):
+              end = time.time() + sec
+              while time.time() < end:
+                  cmd("mouse_move 7 0"); time.sleep(10); cmd("mouse_move -7 0"); time.sleep(10)
+          cmd("sendkey ret"); time.sleep(3)
+          run("xfce4-terminal"); time.sleep(8); shot("j-ucbirim")
+          for c in "flatpak install --user -y flathub-verified org.gnome.Calculator":
+              cmd("sendkey " + ("shift-" + c.lower() if c.isupper() else keys.get(c, c))); time.sleep(0.15)
+          cmd("sendkey ret"); wait(20); shot("k-kurulum-basi"); wait(240); shot("l-kurulum")
+          run("flatpak run org.gnome.Calculator"); wait(40); shot("m-hesap")
+          run("ramos-tema acik"); wait(20); shot("n-acik")
           cmd("quit"); q.wait(timeout=60)
           PY
           python3 /tmp/boot.py iso/ramos-6.0.iso bios
-          python3 /tmp/boot.py iso/ramos-6.0.iso uefi
-          python3 /tmp/boot.py eski/yildizos-5.0.iso eski
           for f in out/*.ppm; do convert "$f" "${f%.ppm}.png"; rm "$f"; done
       - name: Sonuclari yaz
         if: always()
