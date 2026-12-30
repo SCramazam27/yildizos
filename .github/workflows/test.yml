@@ -2,24 +2,21 @@
 name: ISO testi
 on:
   workflow_run:
-    workflows: ["YildizOS ISO"]
+    workflows: ["RamOS ISO"]
     types: [completed]
-  push:
-    branches: [main]
-    paths: [".github/workflows/test.yml"]
 permissions:
   actions: read
   contents: write
 jobs:
   test:
-    if: github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/download-artifact@v4
-        with: {name: yildizos-iso, run-id: "${{ github.event.workflow_run.id || 52599360578 }}", github-token: "${{ github.token }}", path: iso}
+        with: {name: ramos-iso, run-id: "${{ github.event.workflow_run.id }}", github-token: "${{ github.token }}", path: iso}
       - uses: actions/download-artifact@v4
-        with: {name: yildizos-iso, run-id: 52536212557, github-token: "${{ github.token }}", path: eski}
+        with: {name: yildizos-iso, run-id: 52599360578, github-token: "${{ github.token }}", path: eski}
       - name: QEMU kur
         run: |
           sudo apt-get update
@@ -34,7 +31,7 @@ jobs:
           import subprocess, time, sys
           iso, mode = sys.argv[1], sys.argv[2]
           fw = ["-bios", "/usr/share/ovmf/OVMF.fd"] if mode == "uefi" else []
-          q = subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", "3072", "-smp", "2", "-vga", "std",
+          q = subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", "6144", "-smp", "2", "-vga", "std",
               *fw, "-cdrom", iso, "-boot", "d", "-display", "none", "-monitor", "stdio"],
               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
           def cmd(c):
@@ -42,9 +39,8 @@ jobs:
           start = time.time()
           def shot(name):
               cmd(f"screendump out/{name}.ppm"); time.sleep(1.5)
-          for t in range(3, 76, 3):
+          for t in range(2, 61, 2):
               time.sleep(max(0, start + t - time.time()))
-              if mode == "eski" and t == 12: cmd("sendkey ret")
               cmd(f"screendump out/{mode}-{t:03}.ppm")
           keys = {"-": "equal", ".": "slash", " ": "spc", "i": "apostrophe"}
           def run(text):
@@ -53,15 +49,23 @@ jobs:
                   cmd("sendkey " + keys.get(c, c)); time.sleep(0.15)
               time.sleep(1); cmd("sendkey ret")
           if mode == "bios":
-              shot("a-hosgeldin"); cmd("sendkey ret"); time.sleep(2)
-              for text, wait, name in [("wine notepad", 90, "b-wine"), ("yildizos-ozellestir", 8, "c-ozellestir"), ("geany", 10, "d-geany")]:
-                  run(text); time.sleep(wait); shot(name)
-                  cmd("sendkey alt-f4" if name != "c-ozellestir" else "sendkey esc"); time.sleep(3)
+              cmd("sendkey ret"); time.sleep(3); shot("a-masaustu")
+              def step(text, wait, name, close="alt-f4"):
+                  run(text); time.sleep(wait); shot(name); cmd("sendkey " + close); time.sleep(4)
+              step("xfce4-popup-whiskermenu", 5, "b-baslat", "esc")
+              step("xfce4-terminal -H -x systemd-analyze blame", 8, "c-blame")
+              step("ramos-guvenlik", 8, "d-guvenlik", "esc")
+              step("gnome-software", 120, "e-magaza")
+              step("xfce4-terminal -H -x flatpak install --user -y flathub-verified org.gnome.Calculator", 300, "f-kurulum")
+              step("flatpak run org.gnome.Calculator", 30, "g-hesap")
+              step("ramos-tema acik", 8, "h-acik", "esc")
+          if mode == "uefi":
+              time.sleep(max(0, start + 200 - time.time())); shot("z-uefi-200")
           cmd("quit"); q.wait(timeout=60)
           PY
-          python3 /tmp/boot.py iso/yildizos-5.0.iso bios
-          python3 /tmp/boot.py iso/yildizos-5.0.iso uefi
-          python3 /tmp/boot.py eski/yildizos-4.0.iso eski
+          python3 /tmp/boot.py iso/ramos-6.0.iso bios
+          python3 /tmp/boot.py iso/ramos-6.0.iso uefi
+          python3 /tmp/boot.py eski/yildizos-5.0.iso eski
           for f in out/*.ppm; do convert "$f" "${f%.ppm}.png"; rm "$f"; done
       - name: Sonuclari yaz
         if: always()

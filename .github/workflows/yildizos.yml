@@ -1,5 +1,5 @@
-# YildizOS 5.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
-name: YildizOS ISO
+# RamOS 6.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+name: RamOS ISO
 on:
   workflow_dispatch:
   push:
@@ -17,7 +17,7 @@ jobs:
       - name: Araçları kur
         run: |
           apt-get update
-          apt-get install -y live-build ca-certificates git gtk-update-icon-cache librsvg2-bin
+          apt-get install -y live-build ca-certificates git gtk-update-icon-cache librsvg2-bin sassc
 
       - name: Sistemi hazırla
         shell: bash
@@ -34,10 +34,10 @@ jobs:
             --updates true \
             --backports true \
             --chroot-squashfs-compression-type zstd \
-            --iso-volume YILDIZOS \
-            --bootappend-live "boot=live components noroot username=yildiz hostname=yildizos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
+            --iso-volume RAMOS \
+            --bootappend-live "boot=live nocomponents=locales,tzdata,keyboard-configuration noroot username=ramos hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
 
-          cat > config/package-lists/yildizos.list.chroot <<'LIST'
+          cat > config/package-lists/ramos.list.chroot <<'LIST'
           xorg
           xfce4
           xfce4-terminal
@@ -53,11 +53,20 @@ jobs:
           network-manager-gnome
           pipewire-audio
           firefox-esr
+          flatpak
+          gnome-software
+          gnome-software-plugin-flatpak
+          xdg-desktop-portal
+          xdg-desktop-portal-gtk
+          apparmor-profiles
+          apparmor-profiles-extra
+          xfce4-docklike-plugin
+          xfce4-screensaver
+          gtk2-engines-murrine
           firefox-esr-l10n-tr
           wine
           wine64
           arc-theme
-          papirus-icon-theme
           fonts-inter
           librsvg2-common
           locales
@@ -121,8 +130,8 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <channel name="xsettings" version="1.0">
             <property name="Net" type="empty">
-              <property name="ThemeName" type="string" value="Arc-Dark"/>
-              <property name="IconThemeName" type="string" value="Tela-circle-purple-dark"/>
+              <property name="ThemeName" type="string" value="Fluent-round-Dark"/>
+              <property name="IconThemeName" type="string" value="Fluent-dark"/>
             </property>
             <property name="Gtk" type="empty">
               <property name="FontName" type="string" value="Inter 10"/>
@@ -134,11 +143,28 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <channel name="xfwm4" version="1.0">
             <property name="general" type="empty">
-              <property name="theme" type="string" value="Arc-Dark"/>
-              <property name="title_font" type="string" value="Inter Bold 10"/>
+              <property name="theme" type="string" value="Fluent-round-Dark"/>
+              <property name="title_font" type="string" value="Inter Medium 10"/>
+              <property name="title_alignment" type="string" value="left"/>
+              <property name="button_layout" type="string" value="O|HMC"/>
+              <property name="use_compositing" type="bool" value="true"/>
             </property>
           </channel>
           XML
+
+          cat > $X/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <channel name="xfce4-desktop" version="1.0">
+            <property name="desktop-icons" type="empty">
+              <property name="file-icons" type="empty">
+                <property name="show-filesystem" type="bool" value="false"/>
+              </property>
+            </property>
+          </channel>
+          XML
+
+          mkdir -p config/includes.chroot/usr/share/ramos $X/xfce4/panel
+          echo '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><g fill="#4cc2ff"><rect x="6" y="6" width="24" height="24" rx="7"/><rect x="34" y="6" width="24" height="24" rx="12" fill="#9b8cff"/><rect x="6" y="34" width="24" height="24" rx="12" fill="#9b8cff"/><rect x="34" y="34" width="24" height="24" rx="7"/></g></svg>' > config/includes.chroot/usr/share/ramos/start.svg
 
           cat > $X/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml <<'XML'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -150,121 +176,111 @@ jobs:
                 <property name="position" type="string" value="p=8;x=0;y=0"/>
                 <property name="position-locked" type="bool" value="true"/>
                 <property name="length" type="uint" value="100"/>
-                <property name="size" type="uint" value="44"/>
+                <property name="size" type="uint" value="48"/>
+                <property name="icon-size" type="uint" value="28"/>
                 <property name="plugin-ids" type="array">
-                  <value type="int" value="1"/>
-                  <value type="int" value="7"/>
-                  <value type="int" value="8"/>
-                  <value type="int" value="9"/>
-                  <value type="int" value="10"/>
-                  <value type="int" value="11"/>
-                  <value type="int" value="2"/>
-                  <value type="int" value="3"/>
-                  <value type="int" value="4"/>
-                  <value type="int" value="5"/>
-                  <value type="int" value="6"/>
+                  <value type="int" value="8"/><value type="int" value="1"/><value type="int" value="2"/>
+                  <value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="6"/>
                 </property>
               </property>
             </property>
             <property name="plugins" type="empty">
+              <property name="plugin-8" type="string" value="separator">
+                <property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/>
+              </property>
               <property name="plugin-1" type="string" value="whiskermenu">
-                <property name="button-title" type="string" value="Başlat"/>
-                <property name="show-button-title" type="bool" value="true"/>
+                <property name="button-icon" type="string" value="/usr/share/ramos/start.svg"/>
+                <property name="show-button-title" type="bool" value="false"/>
+                <property name="menu-width" type="int" value="620"/>
+                <property name="menu-height" type="int" value="620"/>
+                <property name="view-mode" type="int" value="0"/>
+                <property name="launcher-icon-size" type="int" value="4"/>
+                <property name="position-search-alternate" type="bool" value="false"/>
               </property>
-              <property name="plugin-7" type="string" value="launcher">
-                <property name="items" type="array"><value type="string" value="web.desktop"/></property>
-              </property>
-              <property name="plugin-8" type="string" value="launcher">
-                <property name="items" type="array"><value type="string" value="dosya.desktop"/></property>
-              </property>
-              <property name="plugin-9" type="string" value="launcher">
-                <property name="items" type="array"><value type="string" value="terminal.desktop"/></property>
-              </property>
-              <property name="plugin-10" type="string" value="launcher">
-                <property name="items" type="array"><value type="string" value="wifi.desktop"/></property>
-              </property>
-              <property name="plugin-11" type="string" value="launcher">
-                <property name="items" type="array"><value type="string" value="tema.desktop"/></property>
-              </property>
-              <property name="plugin-2" type="string" value="tasklist"/>
+              <property name="plugin-2" type="string" value="docklike"/>
               <property name="plugin-3" type="string" value="separator">
-                <property name="expand" type="bool" value="true"/>
-                <property name="style" type="uint" value="0"/>
+                <property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/>
               </property>
               <property name="plugin-4" type="string" value="systray"/>
               <property name="plugin-5" type="string" value="pulseaudio"/>
-              <property name="plugin-6" type="string" value="clock"/>
+              <property name="plugin-6" type="string" value="clock">
+                <property name="digital-layout" type="uint" value="0"/>
+                <property name="digital-time-format" type="string" value="%H:%M"/>
+                <property name="digital-date-format" type="string" value="%d.%m.%Y"/>
+              </property>
             </property>
           </channel>
           XML
 
-          cat > config/includes.chroot/usr/share/backgrounds/yildizos.svg <<'SVG'
-          <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
-            <defs><radialGradient id="g" cx="75%" cy="20%" r="80%">
-              <stop offset="0" stop-color="#3b2f7a"/><stop offset="1" stop-color="#0d1024"/>
-            </radialGradient></defs>
-            <rect width="1920" height="1080" fill="url(#g)"/>
-            <path d="M960 420l29 84 89 2-71 54 26 85-73-51-73 51 26-85-71-54 89-2z" fill="#7c8cff"/>
-          </svg>
-          SVG
+          printf '[user]\npinned=firefox-esr;thunar;org.gnome.Software;xfce4-terminal;ramos-wifi;ramos-tema;ramos-guvenlik;\n' > $X/xfce4/panel/docklike-2.rc
 
-          cat > config/includes.chroot/usr/local/bin/yildizos-tema <<'SH'
+          cat > config/includes.chroot/usr/local/bin/ramos-tema <<'SH'
           #!/bin/sh
-          # Kullanim: yildizos-tema [gece|gunbatimi|orman|okyanus|acik|ilk]
+          # Kullanim: ramos-tema [gece|gunbatimi|orman|okyanus|acik|ilk]
           t="$1"
           if [ -z "$t" ]; then
-            t=$(zenity --list --title="YildizOS Temalar" --text="Bir tema seç" --width=360 --height=440 \
+            t=$(zenity --list --title="RamOS Temalar" --text="Bir tema seç" --width=360 --height=440 \
               --column=Kod --column=Tema --hide-column=1 \
               gece "Gece" gunbatimi "Gün Batımı" orman "Orman" okyanus "Okyanus" acik "Açık") || exit 0
           fi
           [ "$t" = ilk ] && { sleep 4; t=gece; }
           case "$t" in
-            gece) g=Arc-Dark; w=Arc-Dark; i=Tela-circle-purple-dark ;;
-            gunbatimi) g=Orchis-Dark; w=Arc-Dark; i=Tela-circle-orange-dark ;;
-            orman) g=Breeze-Dark; w=Arc-Dark; i=Tela-circle-green-dark ;;
-            okyanus) g=Numix; w=Numix; i=Tela-circle-dark ;;
-            acik) g=Greybird; w=Greybird; i=Tela-circle ;;
+            gece) g=Fluent-round-Dark; i=Fluent-dark ;;
+            gunbatimi) g=Fluent-round-orange-Dark; i=Fluent-orange-dark ;;
+            orman) g=Fluent-round-green-Dark; i=Fluent-green-dark ;;
+            okyanus) g=Fluent-round-teal-Dark; i=Fluent-teal-dark ;;
+            acik) g=Fluent-round-Light; i=Fluent ;;
             *) exit 1 ;;
           esac
           xfconf-query -c xsettings -p /Net/ThemeName -s "$g"
           xfconf-query -c xsettings -p /Net/IconThemeName -s "$i"
-          xfconf-query -c xfwm4 -p /general/theme -s "$w"
+          xfconf-query -c xfwm4 -p /general/theme -s "$g"
           for m in $(xrandr | awk '/ connected/{print $1}'); do
             xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor$m/workspace0/last-image" \
-              -n -t string -s "/usr/share/backgrounds/yildizos-$t.svg"
+              -n -t string -s "/usr/share/backgrounds/ramos-$t.png"
           done
           SH
 
-          for t in "gece #3b2f7a #0d1024 #7c8cff" "gunbatimi #d9774f #1c1037 #ffd08a" "orman #1d7a55 #04140f #8ff0b0" "okyanus #1a78a8 #03182b #8fe3ff" "acik #ffffff #b9c6f2 #4c5fd5"; do
+          for t in "gece #070b24 #1d4ed8 #7c3aed #22d3ee" "gunbatimi #1f0b22 #be185d #f97316 #fbbf24" "orman #03140f #047857 #10b981 #a3e635" "okyanus #021526 #0369a1 #06b6d4 #67e8f9" "acik #dbe7ff #60a5fa #a78bfa #f0abfc"; do
             set -- $t
-            printf '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><radialGradient id="g" cx="75%%" cy="20%%" r="85%%"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></radialGradient></defs><rect width="1920" height="1080" fill="url(#g)"/><path d="M960 420l29 84 89 2-71 54 26 85-73-51-73 51 26-85-71-54 89-2z" fill="%s"/></svg>\n' "$2" "$3" "$4" \
-              > "config/includes.chroot/usr/share/backgrounds/yildizos-$1.svg"
+            cat > /tmp/w.svg <<SVG
+          <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
+          <defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="38"/></filter></defs>
+          <rect width="1920" height="1080" fill="$2"/>
+          <g filter="url(#b)" opacity="0.85">
+          <path d="M-100 900C400 500 700 1000 1100 620S1700 200 2050 330V620C1650 520 1500 850 1100 900S400 800 -100 1180Z" fill="$3"/>
+          <path d="M150 1100C500 620 950 820 1180 500S1600 80 2000 60V260C1600 300 1500 700 1150 800S650 850 520 1100Z" fill="$4"/>
+          <path d="M600 1080C800 800 1100 780 1300 560S1650 300 2000 420V480C1700 420 1550 700 1330 780S950 920 850 1080Z" fill="$5"/>
+          </g></svg>
+          SVG
+            rsvg-convert /tmp/w.svg -o "config/includes.chroot/usr/share/backgrounds/ramos-$1.png"
           done
 
-          cat > $X/autostart/yildizos-tema.desktop <<'DESK'
+          cat > $X/autostart/ramos-tema.desktop <<'DESK'
           [Desktop Entry]
           Type=Application
-          Name=YildizOS tema
-          Exec=/usr/local/bin/yildizos-tema ilk
+          Name=RamOS tema
+          Exec=/usr/local/bin/ramos-tema ilk
           DESK
 
           # Cekirdek ve surucu yazilimlari backports deposundan
           mkdir -p config/archives
-          printf 'Package: src:linux src:linux-signed-amd64 src:linux-base src:firmware-nonfree src:firmware-free\nPin: release n=trixie-backports\nPin-Priority: 990\n' > config/archives/yildizos.pref.chroot
+          printf 'Package: src:linux src:linux-signed-amd64 src:linux-base src:firmware-nonfree src:firmware-free\nPin: release n=trixie-backports\nPin-Priority: 990\n' > config/archives/ramos.pref.chroot
 
-          cat > config/includes.chroot/usr/local/bin/yildizos-ozellestir <<'SH'
+          cat > config/includes.chroot/usr/local/bin/ramos-ozellestir <<'SH'
           #!/bin/sh
-          # Kullanim: yildizos-ozellestir [tema|ikon|duvar|konum|boyut|yazi|dugme|simge|gelismis] [deger]
-          pick() { title="$1"; shift; zenity --list --title="YildizOS Özelleştir" --text="$title" --width=380 --height=460 \
+          # Kullanim: ramos-ozellestir [tema|ikon|duvar|konum|boyut|yazi|dugme|simge|gelismis] [deger]
+          pick() { title="$1"; shift; zenity --list --title="RamOS Özelleştir" --text="$title" --width=380 --height=460 \
             --column=Kod --column=Secenek --hide-column=1 "$@"; }
-          num() { zenity --scale --title="YildizOS Özelleştir" --text="$1" --min-value="$2" --max-value="$3" --value="$4"; }
+          num() { zenity --scale --title="RamOS Özelleştir" --text="$1" --min-value="$2" --max-value="$3" --value="$4"; }
           run() {
             v="$2"
             case "$1" in
-              tema) yildizos-tema $v ;;
+              tema) ramos-tema $v ;;
               ikon)
-                [ -n "$v" ] || v=$(pick "İkon rengi" purple Mor orange Turuncu green Yeşil standard Mavi red Kırmızı pink Pembe yellow Sarı) || return 0
-                n=Tela-circle; [ "$v" = standard ] || n="$n-$v"
+                [ -n "$v" ] || v=$(pick "İkon rengi" purple Mor orange Turuncu green Yeşil standard Mavi teal Turkuaz tela "Yuvarlak (Tela)") || return 0
+                n=Fluent; [ "$v" = standard ] || n="$n-$v"
+                [ "$v" = tela ] && n=Tela-circle
                 xfconf-query -c xsettings -p /Net/IconThemeName -s "$n-dark" ;;
               duvar)
                 [ -n "$v" ] || v=$(zenity --file-selection --title="Duvar kâğıdı seç") || return 0
@@ -301,20 +317,15 @@ jobs:
             [ "$s" = gelismis ] && break
           done
           SH
-          chmod +x config/includes.chroot/usr/local/bin/yildizos-ozellestir
+          chmod +x config/includes.chroot/usr/local/bin/ramos-ozellestir
 
-          n=7
+          mkdir -p config/includes.chroot/usr/share/applications
           while IFS='|' read -r f name icon cmd; do
-            mkdir -p "$X/xfce4/panel/launcher-$n" config/includes.chroot/usr/share/applications
-            printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=%s\nCategories=Utility;\n' "$name" "$icon" "$cmd" \
-              | tee "$X/xfce4/panel/launcher-$n/$f.desktop" > "config/includes.chroot/usr/share/applications/yildizos-$f.desktop"
-            n=$((n+1))
+            printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=%s\nCategories=Utility;\n' "$name" "$icon" "$cmd" > "config/includes.chroot/usr/share/applications/ramos-$f.desktop"
           done <<'ITEMS'
-          web|Tarayıcı|firefox-esr|firefox-esr
-          dosya|Dosyalar|system-file-manager|thunar
-          terminal|Terminal|utilities-terminal|xfce4-terminal
           wifi|Wi-Fi ve Ağ|network-wireless|xfce4-terminal --title=Wi-Fi -x nmtui
-          tema|Özelleştir|preferences-desktop-theme|yildizos-ozellestir
+          tema|Özelleştir|preferences-desktop-theme|ramos-ozellestir
+          guvenlik|Güvenlik Merkezi|security-high|ramos-guvenlik
           ITEMS
 
           cat > $X/mimeapps.list <<'MIME'
@@ -325,20 +336,20 @@ jobs:
           MIME
 
           # --- Acilis: logsuz acilis ekrani ---
-          T=config/includes.chroot/usr/share/plymouth/themes/yildizos
+          T=config/includes.chroot/usr/share/plymouth/themes/ramos
           mkdir -p $T config/includes.chroot/etc/systemd config/includes.chroot/etc/plymouth
-          printf '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><path d="M160 20l23 67 71 2-57 43 21 68-58-41-58 41 21-68-57-43 71-2z" fill="#7c8cff"/><text x="160" y="232" font-family="DejaVu Sans" font-size="34" font-weight="bold" fill="#eef0ff" text-anchor="middle">YildizOS</text></svg>' | rsvg-convert -o $T/logo.png
+          printf '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#4cc2ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect x="100" y="30" width="120" height="120" rx="32" fill="url(#g)"/><text x="160" y="118" font-family="DejaVu Sans" font-size="80" font-weight="bold" fill="#fff" text-anchor="middle">R</text><text x="160" y="220" font-family="DejaVu Sans" font-size="34" font-weight="bold" fill="#eef0ff" text-anchor="middle">RamOS</text></svg>' | rsvg-convert -o $T/logo.png
           printf '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><circle cx="7" cy="7" r="6" fill="#aab4ff"/></svg>' | rsvg-convert -o $T/dot.png
-          cat > $T/yildizos.plymouth <<'PLY'
+          cat > $T/ramos.plymouth <<'PLY'
           [Plymouth Theme]
-          Name=YildizOS
+          Name=RamOS
           ModuleName=script
 
           [script]
-          ImageDir=/usr/share/plymouth/themes/yildizos
-          ScriptFile=/usr/share/plymouth/themes/yildizos/yildizos.script
+          ImageDir=/usr/share/plymouth/themes/ramos
+          ScriptFile=/usr/share/plymouth/themes/ramos/ramos.script
           PLY
-          cat > $T/yildizos.script <<'PLS'
+          cat > $T/ramos.script <<'PLS'
           Window.SetBackgroundTopColor(0.05, 0.06, 0.14);
           Window.SetBackgroundBottomColor(0.05, 0.06, 0.14);
           logo.image = Image("logo.png");
@@ -358,7 +369,7 @@ jobs:
           }
           Plymouth.SetRefreshFunction(refresh);
           PLS
-          printf '[Daemon]\nTheme=yildizos\nShowDelay=0\n' > config/includes.chroot/etc/plymouth/plymouthd.conf
+          printf '[Daemon]\nTheme=ramos\nShowDelay=0\n' > config/includes.chroot/etc/plymouth/plymouthd.conf
           # --- Donmaya karsi: sikistirilmis bellek ---
           printf '[zram0]\nzram-size = min(ram / 2, 4096)\ncompression-algorithm = zstd\n' > config/includes.chroot/etc/systemd/zram-generator.conf
 
@@ -366,24 +377,24 @@ jobs:
           mkdir -p config/bootloaders
           cp -a /usr/share/live/build/bootloaders/. config/bootloaders/
           B=config/bootloaders
-          sed -i 's/^timeout 0/timeout 30/' $B/isolinux/isolinux.cfg
-          sed -i 's/Live system (@FLAVOUR@ fail-safe mode)/YildizOS (guvenli mod)/; s/\^Live system (@FLAVOUR@)/^YildizOS/' $B/syslinux_common/live.cfg.in
-          sed -i 's/menu title Boot menu/menu title YildizOS/' $B/syslinux_common/menu.cfg
+          sed -i 's/^timeout 0/timeout 10/' $B/isolinux/isolinux.cfg
+          sed -i 's/Live system (@FLAVOUR@ fail-safe mode)/RamOS (guvenli mod)/; s/\^Live system (@FLAVOUR@)/^RamOS/' $B/syslinux_common/live.cfg.in
+          sed -i 's/menu title Boot menu/menu title RamOS/' $B/syslinux_common/menu.cfg
           sed -i 's/menu tabmsg .*/menu tabmsg Enter: baslat/' $B/syslinux_common/stdmenu.cfg
           sed -i '/^insmod play/d; /^play /d' $B/grub-pc/config.cfg
-          echo 'set timeout=3' >> $B/grub-pc/config.cfg
-          sed -i 's/title-text: .*/title-text: "YildizOS"/' $B/grub-pc/live-theme/theme.txt
+          echo 'set timeout=1' >> $B/grub-pc/config.cfg
+          sed -i 's/title-text: .*/title-text: "RamOS"/' $B/grub-pc/live-theme/theme.txt
           rm -f $B/splash.svg
-          printf '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#0d1024"/><path d="M320 40l23 67 71 2-57 43 21 68-58-41-58 41 21-68-57-43 71-2z" fill="#7c8cff"/></svg>\n' > $B/splash.svg
+          printf '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#0d1024"/><rect x="260" y="50" width="120" height="120" rx="32" fill="#4cc2ff"/></svg>\n' > $B/splash.svg
           cat > config/hooks/normal/9500-menu.hook.binary <<'HB'
           #!/bin/sh
-          [ -f boot/grub/grub.cfg ] && sed -i 's/Live system (amd64 fail-safe mode)/YildizOS (guvenli mod)/; s/Live system (amd64)/YildizOS/' boot/grub/grub.cfg
+          [ -f boot/grub/grub.cfg ] && sed -i 's/Live system (amd64 fail-safe mode)/RamOS (guvenli mod)/; s/Live system (amd64)/RamOS/' boot/grub/grub.cfg
           exit 0
           HB
           chmod +x config/hooks/normal/9500-menu.hook.binary
 
           # --- Oyun sunucusu ve hos geldin ekrani ---
-          cat > config/includes.chroot/usr/local/bin/yildizos-sunucu <<'SH'
+          cat > config/includes.chroot/usr/local/bin/ramos-sunucu <<'SH'
           #!/bin/sh
           # Secilen klasoru yalnizca bu bilgisayara acik yerel sunucuda calistirir
           d=$(zenity --file-selection --directory --title="Oyun klasörünü seç") || exit 0
@@ -391,16 +402,71 @@ jobs:
           sleep 2
           firefox-esr http://127.0.0.1:8000/
           SH
-          cat > config/includes.chroot/usr/local/bin/yildizos-hosgeldin <<'SH'
+          cat > config/includes.chroot/usr/local/bin/ramos-hosgeldin <<'SH'
           #!/bin/sh
           sleep 6
-          zenity --info --width=420 --title="YildizOS'a hoş geldin" --text="Görev çubuğundan:\n• Tarayıcı, Dosyalar, Terminal\n• Wi-Fi ve Ağ\n• Özelleştir (temalar, ikonlar, görev çubuğu)\n\nBaşlat menüsünden:\n• Oyun Sunucusu, Geany, VLC, hesap makinesi\n• Windows programı: .exe dosyasına çift tıkla\n\nDikkat: Bu canlı sistem. Kapatınca dosyaların silinir, önemli olanları USB'ye kaydet."
+          zenity --info --width=420 --title="RamOS'a hoş geldin" --text="Görev çubuğundan:\n• Tarayıcı, Dosyalar, Mağaza, Terminal\n• Wi-Fi, Özelleştir, Güvenlik Merkezi\n\nBaşlat menüsünden:\n• Oyun Sunucusu, Geany, VLC, hesap makinesi\n• Windows programı: .exe dosyasına çift tıkla\n\nDikkat: Bu canlı sistem. Kapatınca dosyaların silinir, önemli olanları USB'ye kaydet."
           SH
-          printf '[Desktop Entry]\nType=Application\nName=Oyun Sunucusu\nIcon=applications-games\nExec=yildizos-sunucu\nCategories=Development;Game;\n' > config/includes.chroot/usr/share/applications/yildizos-sunucu.desktop
-          printf '[Desktop Entry]\nType=Application\nName=Hos geldin\nExec=yildizos-hosgeldin\n' > $X/autostart/yildizos-hosgeldin.desktop
-          chmod +x config/includes.chroot/usr/local/bin/yildizos-sunucu config/includes.chroot/usr/local/bin/yildizos-hosgeldin
+          printf '[Desktop Entry]\nType=Application\nName=Oyun Sunucusu\nIcon=applications-games\nExec=ramos-sunucu\nCategories=Development;Game;\n' > config/includes.chroot/usr/share/applications/ramos-sunucu.desktop
+          printf '[Desktop Entry]\nType=Application\nName=Hos geldin\nExec=ramos-hosgeldin\n' > $X/autostart/ramos-hosgeldin.desktop
+          chmod +x config/includes.chroot/usr/local/bin/ramos-sunucu config/includes.chroot/usr/local/bin/ramos-hosgeldin
 
-          cat > config/hooks/normal/9000-yildizos.hook.chroot <<'HOOK'
+          # --- Guvenlik sertlestirme ---
+          mkdir -p config/includes.chroot/etc/sysctl.d config/includes.chroot/etc/NetworkManager/conf.d config/includes.chroot/etc/security/limits.d \
+            config/includes.chroot/etc/firefox/policies config/includes.chroot/etc/firefox-esr/policies
+          cat > config/includes.chroot/etc/sysctl.d/90-ramos.conf <<'CFG'
+          kernel.kptr_restrict = 2
+          kernel.dmesg_restrict = 1
+          kernel.unprivileged_bpf_disabled = 1
+          kernel.yama.ptrace_scope = 1
+          kernel.sysrq = 0
+          fs.protected_fifos = 2
+          fs.protected_regular = 2
+          fs.suid_dumpable = 0
+          net.ipv4.tcp_syncookies = 1
+          net.ipv4.conf.all.rp_filter = 1
+          net.ipv4.conf.all.accept_redirects = 0
+          net.ipv4.conf.all.send_redirects = 0
+          net.ipv6.conf.all.accept_redirects = 0
+          CFG
+          printf '* hard core 0\n' > config/includes.chroot/etc/security/limits.d/ramos.conf
+          printf '[device]\nwifi.scan-rand-mac-address=yes\n[connection]\nwifi.cloned-mac-address=stable\n' > config/includes.chroot/etc/NetworkManager/conf.d/ramos-gizlilik.conf
+          echo '{"policies":{"DisableTelemetry":true,"DisableFirefoxStudies":true,"DisablePocket":true,"HttpsOnlyMode":"enabled","EnableTrackingProtection":{"Value":true,"Cryptomining":true,"Fingerprinting":true}}}' \
+            | tee config/includes.chroot/etc/firefox/policies/policies.json > config/includes.chroot/etc/firefox-esr/policies/policies.json
+          cat > config/includes.chroot/usr/local/bin/ramos-guvenlik <<'SH'
+          #!/bin/sh
+          dur() { systemctl is-active --quiet "$1" && echo "Açık" || echo "KAPALI"; }
+          aa=$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null); [ "$aa" = Y ] && aa="Açık" || aa="KAPALI"
+          s=$(zenity --list --title="RamOS Güvenlik Merkezi" --width=460 --height=420 \
+            --text="Güvenlik duvarı: $(dur ufw)\nUygulama koruması (AppArmor): $aa\nYönetici yetkisi: kapalı\n\nİlk parolan: live  (değiştirmeni öneririm)" \
+            --column=Kod --column="İşlem" --hide-column=1 parola "Parolamı değiştir" kilit "Ekranı kilitle") || exit 0
+          case "$s" in
+            parola) xfce4-terminal --title="Parola değiştir" -x passwd ;;
+            kilit) xfce4-screensaver-command --lock ;;
+          esac
+          SH
+          chmod +x config/includes.chroot/usr/local/bin/ramos-guvenlik
+
+          # --- Magaza: yalnizca dogrulanmis Flathub uygulamalari ---
+          cat > config/hooks/normal/9100-magaza.hook.chroot <<'HOOK'
+          #!/bin/sh
+          set -e
+          export FLATPAK_USER_DIR=/etc/skel/.local/share/flatpak
+          flatpak remote-add --user --if-not-exists --subset=verified flathub-verified https://dl.flathub.org/repo/flathub.flatpakrepo
+          # Magaza acilista arka planda calismasin
+          rm -f /etc/xdg/autostart/org.gnome.Software.desktop
+          # Dil, saat ve klavye: her acilista degil, bir kez burada
+          sed -i 's/^# *tr_TR.UTF-8/tr_TR.UTF-8/' /etc/locale.gen
+          locale-gen
+          update-locale LANG=tr_TR.UTF-8
+          ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime
+          echo Europe/Istanbul > /etc/timezone
+          sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
+          systemctl mask ModemManager.service
+          HOOK
+          chmod +x config/hooks/normal/9100-magaza.hook.chroot
+
+          cat > config/hooks/normal/9000-ramos.hook.chroot <<'HOOK'
           #!/bin/sh
           set -e
           # 32 bit Windows programlari icin
@@ -412,31 +478,44 @@ jobs:
           systemctl enable ufw apparmor unattended-upgrades
           # Daha hizli acilis: canli sistemde gereksiz isler
           systemctl mask NetworkManager-wait-online.service man-db.timer e2scrub_all.timer e2scrub_reap.service
-          plymouth-set-default-theme yildizos
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="YildizOS 5.0"/' /usr/lib/os-release
+          plymouth-set-default-theme ramos
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RamOS 6.0"/' /usr/lib/os-release
           HOOK
 
-          chmod +x config/hooks/normal/9000-yildizos.hook.chroot config/includes.chroot/usr/local/bin/yildizos-tema
+          chmod +x config/hooks/normal/9000-ramos.hook.chroot config/includes.chroot/usr/local/bin/ramos-tema
 
       - name: İkon paketini ekle (Tela Circle, GPL-3.0)
         run: |
           git clone -q https://github.com/vinceliuice/Tela-circle-icon-theme /tmp/tela
           git -C /tmp/tela checkout -q ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69
-          bash /tmp/tela/install.sh -c -d /build/config/includes.chroot/usr/share/icons standard purple orange green red pink yellow
+          bash /tmp/tela/install.sh -c -d /build/config/includes.chroot/usr/share/icons standard
+
+      - name: Fluent tema ve ikonlar (GPL-3.0)
+        run: |
+          git clone -q https://github.com/vinceliuice/Fluent-gtk-theme /tmp/fgtk
+          git -C /tmp/fgtk checkout -q 781a4b267faf55935141bdbd86af6a726c24ffaf
+          git clone -q https://github.com/vinceliuice/Fluent-icon-theme /tmp/ficon
+          git -C /tmp/ficon checkout -q c8a244f571ef8fb47812bdc9dbce76546cedce69
+          I=/build/config/includes.chroot/usr/share
+          mkdir -p $I/themes $I/icons
+          bash /tmp/fgtk/install.sh -d $I/themes -t default orange green teal -c dark light -s standard --tweaks round
+          bash /tmp/ficon/install.sh -d $I/icons standard orange green teal purple
+          ls $I/themes $I/icons
+          test -d $I/themes/Fluent-round-teal-Dark/xfwm4
 
       - name: ISO üret
         run: |
           cd /build
           lb build
-          mv ./*.iso yildizos-5.0.iso
-          sha256sum yildizos-5.0.iso > yildizos-5.0.iso.sha256
+          mv ./*.iso ramos-6.0.iso
+          sha256sum ramos-6.0.iso > ramos-6.0.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
-          name: yildizos-iso
+          name: ramos-iso
           path: |
-            /build/yildizos-5.0.iso
-            /build/yildizos-5.0.iso.sha256
+            /build/ramos-6.0.iso
+            /build/ramos-6.0.iso.sha256
           compression-level: 0
           retention-days: 3
