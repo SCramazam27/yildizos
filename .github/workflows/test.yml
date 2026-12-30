@@ -23,14 +23,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 xorriso imagemagick initramfs-tools-core
           sudo chmod 666 /dev/kvm || true
-      - name: Olc
+      - name: Acilis dosyasini incele
         run: |
-          mkdir -p out
-          python3 tools/olc.py
-          ls -l /tmp/live > out/initrd.txt
-          mkdir /tmp/rd && unmkinitramfs /tmp/live/initrd* /tmp/rd || true
-          du -xh --max-depth=5 /tmp/rd | sort -h | tail -45 >> out/initrd.txt
-          find /tmp/rd -type f -printf '%s %P\n' | sort -n | tail -40 >> out/initrd.txt
+          mkdir -p out /tmp/live
+          xorriso -osirrox on -indev iso/*.iso -extract /live/initrd.img /tmp/live/initrd.img
+          sudo apt-get install -y zstd >/dev/null
+          lsinitramfs -l /tmp/live/initrd.img > /tmp/list.txt 2>out/initrd-hata.txt || true
+          wc -l /tmp/list.txt > out/initrd.txt
+          awk '$1 ~ /^-/ {n=split($NF,a,"/"); k=a[1]; for(i=2;i<=4 && i<n;i++) k=k"/"a[i]; s[k]+=$5; t+=$5} END {for(k in s) printf "%.1f %s\n", s[k]/1048576, k; printf "%.1f TOPLAM\n", t/1048576}' /tmp/list.txt | sort -n | tail -40 >> out/initrd.txt
+          awk '$1 ~ /^-/ {printf "%.1f %s\n", $5/1048576, $NF}' /tmp/list.txt | sort -n | tail -30 >> out/initrd.txt
       - name: Sonuclari yaz
         if: always()
         run: |
