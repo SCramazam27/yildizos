@@ -14,9 +14,8 @@ jobs:
           docker run --rm -v $PWD/out:/out debian:trixie bash -c '
             apt-get update -qq; cd /tmp; apt-get download -qq calamares-settings-debian live-config-systemd live-config
             for f in *.deb; do dpkg -x $f x; done
-            cd x; find etc/calamares usr/sbin usr/bin usr/share/applications etc/xdg lib/live usr/lib/live -type f 2>/dev/null | sort > /out/dosyalar.txt
-            { for f in usr/sbin/bootloader-config usr/bin/install-debian usr/sbin/sources-media usr/sbin/sources-final etc/calamares/settings.conf etc/calamares/modules/*.conf usr/share/applications/*.desktop; do [ -f $f ] && { echo "=== $f"; cat $f; }; done; } > /out/icerik.txt
-            ls usr/lib/live/config lib/live/config >> /out/dosyalar.txt 2>/dev/null
+            cd x; find . -type f -path "*calamares*" | sort > /out/dosyalar.txt
+            { for f in $(grep -v -E "png$|qml$|/branding/|live/config" /out/dosyalar.txt); do echo "=== $f"; head -c 3000 $f; done; cat etc/calamares/branding/debian/branding.desc; } > /out/icerik.txt
             apt-cache depends grub-pc grub-efi-amd64 calamares >> /out/icerik.txt; true'
           cd out; git init -q -b inceleme; git add .; git -c user.name=t -c user.email=t@users.noreply.github.com commit -qm i
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" inceleme
