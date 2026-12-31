@@ -542,7 +542,7 @@ jobs:
           #!/bin/bash
           CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
           if [ -d /sys/firmware/efi/efivars ]; then p=grub-efi-amd64; else p=grub-pc; fi
-          DEBIAN_FRONTEND=noninteractive chroot $CHROOT sh -c "apt-get -y --no-download install /usr/share/ramos/debs/${p}_*.deb" || exit 1
+          DEBIAN_FRONTEND=noninteractive chroot $CHROOT sh -c "dpkg -i /usr/share/ramos/debs/${p}_*.deb" || exit 1
           chroot $CHROOT /usr/sbin/update-grub
           BL
           sed -i '/^ *- sources-media/d; s/^branding: debian/branding: ramos/' /etc/calamares/settings.conf
