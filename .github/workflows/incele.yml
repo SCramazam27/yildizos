@@ -17,12 +17,11 @@ jobs:
           mkdir out; xorriso -osirrox on -indev iso/*.iso -extract /live/filesystem.squashfs /tmp/fs.sq
           sudo unsquashfs -q -n -d /tmp/r /tmp/fs.sq
           sudo mount --bind /proc /tmp/r/proc; sudo mount --bind /dev /tmp/r/dev
-          { sudo ls /tmp/r/usr/share/ramos/debs
+          { for p in grub-pc grub-efi-amd64; do
+              echo "=== $p bagimlilik"; sudo chroot /tmp/r sh -c "apt-get -s install /usr/share/ramos/debs/${p}_*.deb" 2>&1 | tail -15
+            done
             for p in grub-pc grub-efi-amd64; do
-              for o in "--no-download" "--no-download --no-install-recommends"; do
-                echo "=== $p $o"
-                sudo chroot /tmp/r sh -c "apt-get -s $o install /usr/share/ramos/debs/${p}_*.deb" 2>&1 | tail -20
-              done
+              echo "=== $p dpkg"; sudo chroot /tmp/r sh -c "DEBIAN_FRONTEND=noninteractive dpkg -i /usr/share/ramos/debs/${p}_*.deb; echo KOD \$?; dpkg --audit" 2>&1 | tail -15
             done; } > out/i.txt
           cd out; git init -q -b inceleme; git add .; git -c user.name=t -c user.email=t@users.noreply.github.com commit -qm i
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" inceleme
