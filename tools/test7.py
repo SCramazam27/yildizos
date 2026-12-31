@@ -1,0 +1,91 @@
+"""RamOS 7.0: acilis suresi, RAM, Wi-Fi, diske kurulum ve kurulu sistemin acilisi."""
+import glob, subprocess, sys, time, traceback
+sys.path.insert(0, "tools")
+from vm import VM, live_args, MEASURE
+
+iso = glob.glob("iso/*.iso")[0]
+log = open("out/rapor.txt", "w")
+def say(*a):
+    print(*a, flush=True); print(*a, file=log, flush=True)
+
+def measure(vm, title):
+    say(f"\n######## {title}")
+    for c in MEASURE:
+        say(f"\n$ {c}\n{vm.sh(c)}")
+
+def run(vm, text):
+    vm.key("alt-f2"); time.sleep(4); vm.type(text); time.sleep(1); vm.key("ret")
+
+def soguk_acilis():
+    vm = VM(["-cdrom", iso, "-boot", "d"])
+    start = time.time()
+    for t in range(2, 51, 2):
+        time.sleep(max(0, start + t - time.time()))
+        vm.hmp(f"screendump out/bios-{t:03}.ppm")
+    time.sleep(2); vm.quit()
+
+def canli():
+    subprocess.run("qemu-img create -f qcow2 /tmp/disk.qcow2 40G", shell=True, check=True)
+    vm = VM(live_args(iso) + ["-drive", "file=/tmp/disk.qcow2,if=virtio"])
+    say("seri kabuk:", vm.wait_shell())
+    vm.idle(90)
+    measure(vm, "CANLI")
+    vm.shot("a-masaustu")
+    run(vm, "xfce4-popup-whiskermenu"); time.sleep(5); vm.shot("b-baslat"); vm.key("esc"); time.sleep(2)
+    vm.key("meta_l"); time.sleep(3); vm.shot("c-wintusu"); vm.key("esc"); time.sleep(2)
+
+    say("\n######## WIFI (sanal radyo: mac80211_hwsim)")
+    say(vm.sh("modprobe mac80211_hwsim radios=2; sleep 6; nmcli -t -f DEVICE,TYPE,STATE dev"))
+    say(vm.sh("ufw allow in on wlan1; nmcli dev wifi hotspot ifname wlan1 ssid ramtest password ramos12345; sleep 8", 90))
+    say(vm.sh("nmcli dev wifi rescan ifname wlan0; sleep 6; nmcli -f SSID,SECURITY,SIGNAL dev wifi list ifname wlan0", 60))
+    run(vm, "xfce4-terminal"); time.sleep(8)
+    vm.type("nmcli dev wifi connect ramtest password ramos12345 ifname wlan0"); vm.key("ret"); vm.idle(30)
+    vm.shot("d-wifi")
+    say(vm.sh("nmcli -t -f DEVICE,STATE,CONNECTION dev; iw dev wlan0 link; ip -4 -br addr show wlan0"))
+    say(vm.sh("nmcli -t -f NAME con show --active"))
+    vm.sh("nmcli dev disconnect wlan0; nmcli dev disconnect wlan1; rmmod mac80211_hwsim", 60)
+    vm.type("exit"); vm.key("ret"); time.sleep(3)
+
+    say("\n######## KURULUM")
+    run(vm, "ramos-kur"); time.sleep(10); vm.shot("e-parola")
+    vm.type("live"); vm.key("ret"); vm.idle(25); vm.shot("f-hosgeldin")
+    ileri = r"^(İleri|Ileri|leri|Sonraki|İler1|Heri)$"
+    say("ileri1", vm.press(ileri)); time.sleep(10); vm.shot("g-konum")
+    say("ileri2", vm.press(ileri)); time.sleep(6); vm.shot("h-klavye")
+    say("ileri3", vm.press(ileri)); time.sleep(10); vm.shot("i-bolum")
+    say("diski sil", vm.press(r"^(sil|Sil)$", lowest=False)); time.sleep(5); vm.shot("j-bolum-secili")
+    say("ileri4", vm.press(ileri)); time.sleep(6); vm.shot("k-kullanici")
+    vm.type("test"); vm.key("tab"); vm.key("tab"); vm.key("tab"); vm.type("test1"); vm.key("tab"); vm.type("test1")
+    time.sleep(2); vm.shot("l-kullanici-dolu")
+    say("ileri5", vm.press(ileri)); time.sleep(6); vm.shot("m-ozet")
+    say("kur", vm.press(r"^(Kur|Yükle)$")); time.sleep(5); vm.shot("n-onay")
+    vm.press(r"^(Kur|Yükle)$", timeout=10, lowest=False)
+    start = time.time()
+    vm.idle(60); vm.shot("o-kuruluyor")
+    done = False
+    while time.time() - start < 1200 and not done:
+        vm.idle(40)
+        t = " ".join(w[0] for w in vm.words())
+        done = any(x in t for x in ("Tamam", "Bitti", "Yeniden", "yeniden", "başarısız", "Başarısız", "Hata"))
+    say("kurulum suresi (sn):", int(time.time() - start), done)
+    vm.shot("p-bitti")
+    say(vm.sh("tail -40 /root/.cache/calamares/session.log | cut -c1-200"))
+    vm.sh("sync")
+    vm.quit()
+
+def kurulu():
+    vm = VM(["-drive", "file=/tmp/disk.qcow2,if=virtio"])
+    start = time.time()
+    for t in range(2, 41, 2):
+        time.sleep(max(0, start + t - time.time()))
+        vm.hmp(f"screendump out/disk-{t:03}.ppm")
+    vm.shot("r-giris")
+    vm.type("test1"); vm.key("ret"); vm.idle(30); vm.shot("s-kurulu-masaustu")
+    vm.quit()
+
+for f in (soguk_acilis, canli, kurulu):
+    try:
+        f()
+    except BaseException:
+        say(f.__name__, "HATA\n" + traceback.format_exc())
+        subprocess.run("pkill -9 qemu-system", shell=True)

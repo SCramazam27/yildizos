@@ -1,5 +1,5 @@
 """QEMU'yu monitor + QMP + seri kabuk ile surer."""
-import json, os, socket, subprocess, time
+import json, os, re, socket, subprocess, time
 
 class VM:
     def __init__(self, args, ram=4096):
@@ -63,10 +63,46 @@ class VM:
     def key(self, k):
         self.hmp("sendkey " + k)
 
-    def click(self, x, y, w=1280, h=800):
+    def move(self, x, y, w=1280, h=800):
         ev = [{"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / w)}},
               {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / h)}}]
         self._qmp("input-send-event", events=ev)
+
+    def idle(self, sec):
+        """Bekler; ekran kilitlenmesin diye fareyi oynatir."""
+        end, i = time.time() + sec, 0
+        while time.time() < end:
+            i += 1
+            self.move(1200 + (i % 2) * 20, 300)
+            time.sleep(min(20, max(0, end - time.time())))
+
+    def words(self):
+        """Ekrandaki yazilari konumlariyla okur (OCR)."""
+        self.shot("_ocr")
+        subprocess.run("convert out/_ocr.ppm -resize 200% -colorspace Gray /tmp/ocr.png", shell=True, check=True)
+        tsv = subprocess.run(["tesseract", "/tmp/ocr.png", "stdout", "-l", "tur", "--psm", "11", "tsv"],
+                             capture_output=True, text=True).stdout
+        out = []
+        for line in tsv.splitlines()[1:]:
+            f = line.split("\t")
+            if len(f) == 12 and f[11].strip():
+                out.append((f[11].strip(), (int(f[6]) + int(f[8]) // 2) // 2, (int(f[7]) + int(f[9]) // 2) // 2))
+        return out
+
+    def press(self, pattern, timeout=60, lowest=True):
+        """Yazisi desene uyan dugmeye tiklar; en alttakini secer."""
+        end = time.time() + timeout
+        while time.time() < end:
+            hits = [w for w in self.words() if re.search(pattern, w[0])]
+            if hits:
+                w = max(hits, key=lambda w: w[2]) if lowest else hits[0]
+                self.click(w[1], w[2])
+                return True
+            time.sleep(4)
+        return False
+
+    def click(self, x, y):
+        self.move(x, y)
         time.sleep(0.3)
         for down in (True, False):
             self._qmp("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])

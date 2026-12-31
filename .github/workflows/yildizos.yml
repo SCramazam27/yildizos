@@ -1,4 +1,4 @@
-# RamOS 6.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+# RamOS 7.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
 name: RamOS ISO
 on:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
             --backports true \
             --chroot-squashfs-compression-type zstd \
             --iso-volume RAMOS \
-            --bootappend-live "boot=live nocomponents=locales,tzdata,keyboard-configuration noroot username=ramos user-fullname=RamOS hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
+            --bootappend-live "boot=live components=hostname,user-setup,lightdm noroot username=ramos user-fullname=RamOS hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
 
           cat > config/package-lists/ramos.list.chroot <<'LIST'
           xorg
@@ -116,6 +116,22 @@ jobs:
           iw
           rfkill
           zenity
+          calamares
+          calamares-settings-debian
+          grub-common
+          grub2-common
+          grub-pc-bin
+          grub-efi-amd64-bin
+          grub-efi-amd64-signed
+          shim-signed
+          efibootmgr
+          os-prober
+          ucf
+          cryptsetup
+          keyutils
+          libnotify-bin
+          x11-xserver-utils
+          xcape
           greybird-gtk-theme
           numix-gtk-theme
           breeze-gtk-theme
@@ -130,8 +146,8 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <channel name="xsettings" version="1.0">
             <property name="Net" type="empty">
-              <property name="ThemeName" type="string" value="Fluent-round-Dark"/>
-              <property name="IconThemeName" type="string" value="Fluent-dark"/>
+              <property name="ThemeName" type="string" value="Fluent-round-Light"/>
+              <property name="IconThemeName" type="string" value="Fluent"/>
             </property>
             <property name="Gtk" type="empty">
               <property name="FontName" type="string" value="Inter 10"/>
@@ -143,7 +159,7 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <channel name="xfwm4" version="1.0">
             <property name="general" type="empty">
-              <property name="theme" type="string" value="Fluent-round-Dark"/>
+              <property name="theme" type="string" value="Fluent-round-Light"/>
               <property name="title_font" type="string" value="Inter Medium 10"/>
               <property name="title_alignment" type="string" value="left"/>
               <property name="button_layout" type="string" value="O|HMC"/>
@@ -172,15 +188,17 @@ jobs:
             <property name="configver" type="int" value="2"/>
             <property name="panels" type="array">
               <value type="int" value="1"/>
+              <property name="dark-mode" type="bool" value="false"/>
               <property name="panel-1" type="empty">
                 <property name="position" type="string" value="p=8;x=0;y=0"/>
                 <property name="position-locked" type="bool" value="true"/>
-                <property name="length" type="uint" value="100"/>
+                <property name="length" type="double" value="100"/>
                 <property name="size" type="uint" value="48"/>
-                <property name="icon-size" type="uint" value="28"/>
+                <property name="icon-size" type="uint" value="24"/>
                 <property name="plugin-ids" type="array">
-                  <value type="int" value="8"/><value type="int" value="1"/><value type="int" value="2"/>
-                  <value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="6"/>
+                  <value type="int" value="8"/><value type="int" value="1"/><value type="int" value="9"/><value type="int" value="2"/>
+                  <value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="10"/>
+                  <value type="int" value="6"/><value type="int" value="7"/>
                 </property>
               </property>
             </property>
@@ -192,27 +210,41 @@ jobs:
                 <property name="button-icon" type="string" value="/usr/share/ramos/start.svg"/>
                 <property name="show-button-title" type="bool" value="false"/>
                 <property name="menu-width" type="int" value="620"/>
-                <property name="menu-height" type="int" value="620"/>
+                <property name="menu-height" type="int" value="660"/>
                 <property name="view-mode" type="int" value="0"/>
                 <property name="launcher-icon-size" type="int" value="4"/>
                 <property name="position-search-alternate" type="bool" value="false"/>
-                <property name="favorites" type="array"><value type="string" value="firefox-esr.desktop"/><value type="string" value="thunar.desktop"/><value type="string" value="org.gnome.Software.desktop"/><value type="string" value="xfce4-terminal.desktop"/><value type="string" value="geany.desktop"/><value type="string" value="vlc.desktop"/><value type="string" value="atril.desktop"/><value type="string" value="galculator.desktop"/><value type="string" value="ramos-tema.desktop"/><value type="string" value="ramos-guvenlik.desktop"/><value type="string" value="ramos-wifi.desktop"/><value type="string" value="ramos-sunucu.desktop"/></property>
+                <property name="position-commands-alternate" type="bool" value="true"/>
+                <property name="favorites" type="array"><value type="string" value="firefox-esr.desktop"/><value type="string" value="thunar.desktop"/><value type="string" value="org.gnome.Software.desktop"/><value type="string" value="xfce-settings-manager.desktop"/><value type="string" value="ramos-kur.desktop"/><value type="string" value="xfce4-terminal.desktop"/><value type="string" value="geany.desktop"/><value type="string" value="vlc.desktop"/><value type="string" value="galculator.desktop"/><value type="string" value="ramos-tema.desktop"/><value type="string" value="ramos-guvenlik.desktop"/><value type="string" value="ramos-wifi.desktop"/></property>
+              </property>
+              <property name="plugin-9" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="ara.desktop"/></property>
               </property>
               <property name="plugin-2" type="string" value="docklike"/>
               <property name="plugin-3" type="string" value="separator">
                 <property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/>
               </property>
-              <property name="plugin-4" type="string" value="systray"/>
+              <property name="plugin-4" type="string" value="systray">
+                <property name="square-icons" type="bool" value="true"/>
+                <property name="single-row" type="bool" value="true"/>
+                <property name="icon-size" type="int" value="20"/>
+              </property>
               <property name="plugin-5" type="string" value="pulseaudio"/>
+              <property name="plugin-10" type="string" value="notification-plugin"/>
               <property name="plugin-6" type="string" value="clock">
-                <property name="digital-layout" type="uint" value="0"/>
+                <property name="digital-layout" type="uint" value="1"/>
                 <property name="digital-time-format" type="string" value="%H:%M"/>
                 <property name="digital-date-format" type="string" value="%d.%m.%Y"/>
+                <property name="digital-time-font" type="string" value="Inter 10"/>
+                <property name="digital-date-font" type="string" value="Inter 9"/>
               </property>
+              <property name="plugin-7" type="string" value="showdesktop"/>
             </property>
           </channel>
           XML
-
+          mkdir -p $X/xfce4/panel/launcher-9
+          printf '[Desktop Entry]\nType=Application\nName=Ara\nIcon=system-search\nExec=xfce4-popup-whiskermenu\n' > $X/xfce4/panel/launcher-9/ara.desktop
+          printf '[Desktop Entry]\nType=Application\nName=Windows tusu\nExec=xcape -e "Super_L=Control_L|Escape"\n' > $X/autostart/ramos-wintusu.desktop
           printf '[user]\npinned=firefox-esr;thunar;org.gnome.Software;xfce4-terminal;ramos-wifi;ramos-tema;ramos-guvenlik;\n' > $X/xfce4/panel/docklike-2.rc
 
           cat > config/includes.chroot/usr/local/bin/ramos-tema <<'SH'
@@ -224,7 +256,10 @@ jobs:
               --column=Kod --column=Tema --hide-column=1 \
               gece "Gece" gunbatimi "Gün Batımı" orman "Orman" okyanus "Okyanus" acik "Açık") || exit 0
           fi
-          [ "$t" = ilk ] && { sleep 4; t=gece; }
+          if [ "$t" = ilk ]; then
+            [ -f "$HOME/.config/ramos-tema-ok" ] && exit 0
+            sleep 3; t=acik; touch "$HOME/.config/ramos-tema-ok"
+          fi
           case "$t" in
             gece) g=Fluent-round-Dark; i=Fluent-dark ;;
             gunbatimi) g=Fluent-round-orange-Dark; i=Fluent-orange-dark ;;
@@ -242,7 +277,7 @@ jobs:
           done
           SH
 
-          for t in "gece #070b24 #1d4ed8 #7c3aed #22d3ee" "gunbatimi #1f0b22 #be185d #f97316 #fbbf24" "orman #03140f #047857 #10b981 #a3e635" "okyanus #021526 #0369a1 #06b6d4 #67e8f9" "acik #dbe7ff #60a5fa #a78bfa #f0abfc"; do
+          for t in "gece #070b24 #1d4ed8 #7c3aed #22d3ee" "gunbatimi #1f0b22 #be185d #f97316 #fbbf24" "orman #03140f #047857 #10b981 #a3e635" "okyanus #021526 #0369a1 #06b6d4 #67e8f9" "acik #cfe4ff #60a5fa #2563eb #93c5fd"; do
             set -- $t
             cat > /tmp/w.svg <<SVG
           <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
@@ -264,9 +299,9 @@ jobs:
           Exec=/usr/local/bin/ramos-tema ilk
           DESK
 
-          # Cekirdek ve surucu yazilimlari backports deposundan
+          # Cekirdek: Debian LTS (guvenlik destekli). Surucu yazilimlari backports deposundan
           mkdir -p config/archives
-          printf 'Package: src:linux src:linux-signed-amd64 src:linux-base src:firmware-nonfree src:firmware-free\nPin: release n=trixie-backports\nPin-Priority: 990\n' > config/archives/ramos.pref.chroot
+          printf 'Package: src:firmware-nonfree src:firmware-free\nPin: release n=trixie-backports\nPin-Priority: 990\n' > config/archives/ramos.pref.chroot
 
           cat > config/includes.chroot/usr/local/bin/ramos-ozellestir <<'SH'
           #!/bin/sh
@@ -405,8 +440,10 @@ jobs:
           SH
           cat > config/includes.chroot/usr/local/bin/ramos-hosgeldin <<'SH'
           #!/bin/sh
-          sleep 6
-          zenity --info --width=420 --title="RamOS'a hoş geldin" --text="Görev çubuğundan:\n• Tarayıcı, Dosyalar, Mağaza, Terminal\n• Wi-Fi, Özelleştir, Güvenlik Merkezi\n\nBaşlat menüsünden:\n• Oyun Sunucusu, Geany, VLC, hesap makinesi\n• Windows programı: .exe dosyasına çift tıkla\n\nDikkat: Bu canlı sistem. Kapatınca dosyaların silinir, önemli olanları USB'ye kaydet."
+          # Yalnizca canli sistemde. Kucuk bildirim: buyuk pencereler RAM yer.
+          grep -q boot=live /proc/cmdline || exit 0
+          sleep 8
+          notify-send -t 15000 -i computer "RamOS'a hoş geldin" "Kalıcı kullanmak için Başlat menüsünden 'RamOS Kur'. Canlı parolan: live"
           SH
           printf '[Desktop Entry]\nType=Application\nName=Oyun Sunucusu\nIcon=applications-games\nExec=ramos-sunucu\nCategories=Development;Game;\n' > config/includes.chroot/usr/share/applications/ramos-sunucu.desktop
           printf '[Desktop Entry]\nType=Application\nName=Hos geldin\nExec=ramos-hosgeldin\n' > $X/autostart/ramos-hosgeldin.desktop
@@ -438,8 +475,10 @@ jobs:
           #!/bin/sh
           dur() { systemctl is-active --quiet "$1" && echo "Açık" || echo "KAPALI"; }
           aa=$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null); [ "$aa" = Y ] && aa="Açık" || aa="KAPALI"
+          if grep -q boot=live /proc/cmdline; then not="Yönetici yetkisi: kapalı\n\nCanlı sistem parolan: live  (değiştirmeni öneririm)"
+          else not="Yönetici işlemleri parolanla yapılır."; fi
           s=$(zenity --list --title="RamOS Güvenlik Merkezi" --width=460 --height=420 \
-            --text="Güvenlik duvarı: $(dur ufw)\nUygulama koruması (AppArmor): $aa\nYönetici yetkisi: kapalı\n\nİlk parolan: live  (değiştirmeni öneririm)" \
+            --text="Güvenlik duvarı: $(dur ufw)\nUygulama koruması (AppArmor): $aa\n$not" \
             --column=Kod --column="İşlem" --hide-column=1 parola "Parolamı değiştir" kilit "Ekranı kilitle") || exit 0
           case "$s" in
             parola) xfce4-terminal --title="Parola değiştir" -x passwd ;;
@@ -447,6 +486,103 @@ jobs:
           esac
           SH
           chmod +x config/includes.chroot/usr/local/bin/ramos-guvenlik
+
+          # --- Kurulum ekrani (Calamares) ---
+          mkdir -p config/includes.chroot/usr/share/ramos config/includes.chroot/etc/systemd/system/multi-user.target.wants config/includes.chroot/etc/default/grub.d
+          rsvg-convert -w 256 -h 256 config/includes.chroot/usr/share/ramos/start.svg -o config/includes.chroot/usr/share/ramos/logo.png
+          printf '[Desktop Entry]\nType=Application\nName=RamOS Kur\nIcon=system-software-install\nExec=ramos-kur\nTryExec=calamares\nCategories=System;\n' > config/includes.chroot/usr/share/applications/ramos-kur.desktop
+          cat > config/includes.chroot/usr/local/bin/ramos-kur <<'SH'
+          #!/bin/sh
+          export QT_AUTO_SCREEN_SCALE_FACTOR=1
+          xhost +si:localuser:root >/dev/null
+          pkexec /usr/bin/calamares
+          xhost -si:localuser:root >/dev/null
+          SH
+          # Canli oturuma ozel: kurulum icin kendi parolanla yetki (kurulu sisteme tasinmaz)
+          cat > config/includes.chroot/usr/local/bin/ramos-canli <<'SH'
+          #!/bin/sh
+          mkdir -p /run/polkit-1/rules.d
+          cat > /run/polkit-1/rules.d/10-ramos-kur.rules <<'JS'
+          polkit.addRule(function(action, subject) {
+            if (subject.user == "ramos" && (action.id.indexOf("calamares") >= 0 ||
+                (action.id == "org.freedesktop.policykit.exec" && action.lookup("program") == "/usr/bin/calamares")))
+              return polkit.Result.AUTH_SELF;
+          });
+          JS
+          chmod 755 /run/polkit-1 /run/polkit-1/rules.d
+          chmod 644 /run/polkit-1/rules.d/10-ramos-kur.rules
+          [ -f /etc/fstab ] && mv /etc/fstab /etc/fstab.canli
+          exit 0
+          SH
+          printf '[Unit]\nDescription=RamOS canli oturum\nConditionKernelCommandLine=boot=live\nBefore=polkit.service display-manager.service\n[Service]\nType=oneshot\nExecStart=/usr/local/bin/ramos-canli\n' > config/includes.chroot/etc/systemd/system/ramos-canli.service
+          ln -s ../ramos-canli.service config/includes.chroot/etc/systemd/system/multi-user.target.wants/ramos-canli.service
+          # Canli sistemde otomatik guncelleme isleri RAM yemesin (kurulu sistemde calisir)
+          for u in unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer man-db.timer; do
+            mkdir -p config/includes.chroot/etc/systemd/system/$u.d
+            printf '[Unit]\nConditionKernelCommandLine=!boot=live\n' > config/includes.chroot/etc/systemd/system/$u.d/ramos.conf
+          done
+          printf 'vm.swappiness = 180\nvm.page-cluster = 0\n' > config/includes.chroot/etc/sysctl.d/91-ramos-bellek.conf
+          # Kurulu sistem de sessiz ve hizli acilsin
+          printf 'GRUB_TIMEOUT=1\nGRUB_DISTRIBUTOR="RamOS"\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=0"\n' > config/includes.chroot/etc/default/grub.d/ramos.cfg
+          # Bluetooth simgesi yalnizca donanim varsa yuklensin
+          printf '#!/bin/sh\n[ -n "$(ls /sys/class/bluetooth 2>/dev/null)" ] && exec blueman-applet\nexit 0\n' > config/includes.chroot/usr/local/bin/ramos-bluetooth
+
+          cat > config/hooks/normal/9200-son.hook.chroot <<'HOOK'
+          #!/bin/bash
+          set -e
+          # Internetsiz kurulum icin acilis yukleyici paketleri
+          mkdir -p /usr/share/ramos/debs && cd /usr/share/ramos/debs
+          apt-get download grub-pc grub-efi-amd64
+          cat > /usr/share/calamares/helpers/calamares-bootloader-config <<'BL'
+          #!/bin/bash
+          CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+          if [ -d /sys/firmware/efi/efivars ]; then p=grub-efi-amd64; else p=grub-pc; fi
+          DEBIAN_FRONTEND=noninteractive chroot $CHROOT sh -c "apt-get -y --no-download install /usr/share/ramos/debs/${p}_*.deb" || exit 1
+          chroot $CHROOT /usr/sbin/update-grub
+          BL
+          sed -i '/^ *- sources-media/d; s/^branding: debian/branding: ramos/' /etc/calamares/settings.conf
+          B=/etc/calamares/branding/ramos
+          cp -r /etc/calamares/branding/debian $B
+          cp /usr/share/ramos/logo.png $B/debian-logo.png
+          cp /usr/share/ramos/logo.png $B/welcome.png
+          cp /usr/share/ramos/logo.png $B/slide1.png
+          sed -i 's/^componentName: .*/componentName:   ramos/; s/\(productName: *\).*/\1RamOS/; s/\(shortProductName: *\).*/\1RamOS/; s/\( version: *\).*/\17.0/; s/\(shortVersion: *\).*/\17.0/; s/\(versionedName: *\).*/\1RamOS 7.0/; s/\(shortVersionedName: *\).*/\1RamOS 7.0/; s/\(bootloaderEntryName: *\).*/\1RamOS/; s#\(Url: *\)http.*#\1https://github.com/SCramazam27/yildizos#' $B/branding.desc
+          sed -i 's/Debian/RamOS/g' $B/show.qml
+          rm -f /etc/xdg/autostart/calamares-desktop-icon.desktop /usr/share/applications/calamares-install-debian.desktop
+          # Windows'tan tanidik adlar
+          adlandir() { [ -f "/usr/share/applications/$1" ] && sed -i "s/^Name=.*/Name=$2/; s/^Name\[tr\]=.*/Name[tr]=$2/" "/usr/share/applications/$1" || true; }
+          adlandir thunar.desktop "Dosya Gezgini"
+          adlandir xfce-settings-manager.desktop "Ayarlar"
+          adlandir xfce4-taskmanager.desktop "Görev Yöneticisi"
+          adlandir xfce4-screenshooter.desktop "Ekran Alıntısı"
+          adlandir mousepad.desktop "Not Defteri"
+          # Windows klavye kisayollari
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          p = "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+          t = E.parse(p); r = t.getroot()
+          def put(group, keys):
+              d = r.find("property[@name='%s']/property[@name='default']" % group)
+              for k, v in keys.items():
+                  for o in d.findall("property"):
+                      if o.get("name") == k:
+                          d.remove(o)
+                  E.SubElement(d, "property", name=k, type="string", value=v)
+          put("commands", {"<Primary>Escape": "xfce4-popup-whiskermenu", "<Super>e": "thunar", "<Super>i": "xfce4-settings-manager",
+              "<Super>l": "xfce4-screensaver-command --lock", "<Primary><Shift>Escape": "xfce4-taskmanager"})
+          put("xfwm4", {"<Super>d": "show_desktop_key", "<Super>Left": "tile_left_key", "<Super>Right": "tile_right_key", "<Super>Up": "maximize_window_key"})
+          t.write(p, xml_declaration=True, encoding="UTF-8")
+          PY
+          # RAM: bosta duran hizmetler acilmasin (gerektiginde kendiliginden baslar)
+          [ -f /etc/xdg/autostart/blueman.desktop ] && sed -i 's/^Exec=.*/Exec=ramos-bluetooth/' /etc/xdg/autostart/blueman.desktop
+          systemctl disable blueman-mechanism.service avahi-daemon.service || true
+          # Acilista 4 saniye suren gereksiz is
+          ldconfig
+          systemctl mask ldconfig.service
+          # Kucultme ayari ancak acilis dosyasi yeniden uretilirse islenir
+          update-initramfs -u -k all
+          HOOK
+          chmod +x config/hooks/normal/9200-son.hook.chroot config/includes.chroot/usr/local/bin/ramos-kur config/includes.chroot/usr/local/bin/ramos-canli config/includes.chroot/usr/local/bin/ramos-bluetooth
 
           # --- Magaza: yalnizca dogrulanmis Flathub uygulamalari ---
           cat > config/hooks/normal/9100-magaza.hook.chroot <<'HOOK'
@@ -465,13 +601,13 @@ jobs:
           sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="tr"/' /etc/default/keyboard
           systemctl mask ModemManager.service
           # Acilista varsayilan Xfce duvar kagidi gorunmesin
-          for f in /usr/share/backgrounds/xfce/*; do cp /usr/share/backgrounds/ramos-gece.png "$f"; done
+          for f in /usr/share/backgrounds/xfce/*; do cp /usr/share/backgrounds/ramos-acik.png "$f"; done
           HOOK
           chmod +x config/hooks/normal/9100-magaza.hook.chroot
 
           # --- Kilit ekrani ---
           mkdir -p config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d config/includes.chroot/etc/initramfs-tools/hooks config/includes.chroot/etc/initramfs-tools/conf.d
-          printf '[greeter]\ntheme-name=Fluent-round-Dark\nicon-theme-name=Fluent-dark\nfont-name=Inter 11\nbackground=/usr/share/backgrounds/ramos-gece.png\nuser-background=false\n' \
+          printf '[greeter]\ntheme-name=Fluent-round-Light\nicon-theme-name=Fluent\nfont-name=Inter 11\nbackground=/usr/share/backgrounds/ramos-acik.png\nuser-background=false\n' \
             > config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/90-ramos.conf
           # --- Kucuk acilis dosyasi: buyuk ekran karti suruculeri sistem acildiktan sonra yuklenir ---
           echo 'COMPRESS=zstd' > config/includes.chroot/etc/initramfs-tools/conf.d/ramos
@@ -480,7 +616,7 @@ jobs:
           PREREQ="plymouth"
           prereqs() { echo "$PREREQ"; }
           case "$1" in prereqs) prereqs; exit 0 ;; esac
-          for d in amdgpu radeon nvidia i915; do
+          for d in amdgpu radeon nvidia i915 xe netronome liquidio qed bnx2x cxgb4 qlogic; do
             rm -rf "$DESTDIR/usr/lib/firmware/$d" "$DESTDIR/lib/firmware/$d"
           done
           find "$DESTDIR" \( -path '*/drivers/gpu/drm/amd' -o -path '*/drivers/gpu/drm/nouveau' -o -path '*/drivers/gpu/drm/radeon' -o -path '*/drivers/gpu/drm/i915' -o -path '*/drivers/gpu/drm/xe' \) -prune -exec rm -rf {} +
@@ -501,7 +637,7 @@ jobs:
           # Daha hizli acilis: canli sistemde gereksiz isler
           systemctl mask NetworkManager-wait-online.service man-db.timer e2scrub_all.timer e2scrub_reap.service
           plymouth-set-default-theme ramos
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RamOS 6.0"/' /usr/lib/os-release
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RamOS 7.0"/' /usr/lib/os-release
           HOOK
 
           chmod +x config/hooks/normal/9000-ramos.hook.chroot config/includes.chroot/usr/local/bin/ramos-tema
@@ -530,15 +666,15 @@ jobs:
           cd /build
           lb build
           ls -l binary/live/ || true
-          mv ./*.iso ramos-6.0.iso
-          sha256sum ramos-6.0.iso > ramos-6.0.iso.sha256
+          mv ./*.iso ramos-7.0.iso
+          sha256sum ramos-7.0.iso > ramos-7.0.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
           name: ramos-iso
           path: |
-            /build/ramos-6.0.iso
-            /build/ramos-6.0.iso.sha256
+            /build/ramos-7.0.iso
+            /build/ramos-7.0.iso.sha256
           compression-level: 0
           retention-days: 3
