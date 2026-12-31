@@ -12,3 +12,9 @@ grep -n -i "ramos\|hooks/plymouth" /tmp/v.log | head >> /out/i.txt || true
 sed -i 's/^PREREQ=.*/PREREQ=""/' /etc/initramfs-tools/hooks/zz-ramos-kucult
 mkinitramfs -v -o /tmp/i.img $v > /tmp/v.log 2>&1; say "PREREQ bos"
 grep -n -i "ramos" /tmp/v.log | head >> /out/i.txt || true
+echo "== mkinitramfs" >> /out/i.txt
+grep -n -A45 'run_scripts /etc/initramfs-tools/hooks\|run_scripts "\${CONFDIR}/hooks"' /usr/sbin/mkinitramfs >> /out/i.txt
+grep -n 'run_scripts\|firmware' /usr/sbin/mkinitramfs >> /out/i.txt
+echo "== modul" >> /out/i.txt
+lsinitramfs /tmp/i.img | grep -c 'amdgpu.ko' >> /out/i.txt || true
+dpkg-query -W initramfs-tools >> /out/i.txt
