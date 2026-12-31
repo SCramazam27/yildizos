@@ -5,18 +5,13 @@ on:
     paths: [".github/workflows/incele.yml"]
 permissions:
   contents: write
-  actions: read
 jobs:
   i:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with: {name: ramos-iso, run-id: 53024831635, github-token: "${{ github.token }}", path: iso}
+      - uses: actions/checkout@v4
       - run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq xorriso initramfs-tools-core zstd >/dev/null
-          mkdir out; xorriso -osirrox on -indev iso/*.iso -extract /live/initrd.img /tmp/initrd.img
-          lsinitramfs -l /tmp/initrd.img > /tmp/l
-          awk '$1 ~ /^-/ {n=split($NF,a,"/"); k=a[1]; for(i=2;i<=5 && i<n;i++) k=k"/"a[i]; s[k]+=$5; t+=$5} END {for(k in s) printf "%.1f %s\n", s[k]/1048576, k; printf "%.1f TOPLAM\n", t/1048576}' /tmp/l | sort -n | tail -30 > out/i.txt
-          grep -E "zz-ramos|scripts/ORDER|nvidia" /tmp/l | head >> out/i.txt
-          cd out; git init -q -b inceleme; git add .; git -c user.name=t -c user.email=t@users.noreply.github.com commit -qm i
+          mkdir /tmp/out
+          docker run --rm -v $PWD/tools:/w -v /tmp/out:/out debian:trixie bash /w/dene.sh
+          cd /tmp/out; git init -q -b inceleme; git add .; git -c user.name=t -c user.email=t@users.noreply.github.com commit -qm i
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" inceleme
