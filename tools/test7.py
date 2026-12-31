@@ -59,14 +59,13 @@ def canli():
     time.sleep(2); vm.shot("l-kullanici-dolu")
     say("ileri5", vm.press(ileri)); time.sleep(6); vm.shot("m-ozet")
     say("kur", vm.press(r"^(Kur|Yükle)$")); time.sleep(5); vm.shot("n-onay")
-    vm.press(r"^(Kur|Yükle)$", timeout=10, lowest=False)
     start = time.time()
     vm.idle(60); vm.shot("o-kuruluyor")
     done = False
     while time.time() - start < 1200 and not done:
         vm.idle(40)
         t = " ".join(w[0] for w in vm.words())
-        done = any(x in t for x in ("Tamam", "Bitti", "Yeniden", "yeniden", "başarısız", "Başarısız", "Hata"))
+        done = any(x in t for x in ("eniden", "Bitir", "amamlandı", "aşarısız"))
     say("kurulum suresi (sn):", int(time.time() - start), done)
     vm.shot("p-bitti")
     say(vm.sh("tail -40 /root/.cache/calamares/session.log | cut -c1-200"))

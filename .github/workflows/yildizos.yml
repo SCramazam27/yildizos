@@ -147,7 +147,7 @@ jobs:
           <channel name="xsettings" version="1.0">
             <property name="Net" type="empty">
               <property name="ThemeName" type="string" value="Fluent-round-Light"/>
-              <property name="IconThemeName" type="string" value="Fluent"/>
+              <property name="IconThemeName" type="string" value="Fluent-light"/>
             </property>
             <property name="Gtk" type="empty">
               <property name="FontName" type="string" value="Inter 10"/>
@@ -214,7 +214,7 @@ jobs:
                 <property name="view-mode" type="int" value="0"/>
                 <property name="launcher-icon-size" type="int" value="4"/>
                 <property name="position-search-alternate" type="bool" value="false"/>
-                <property name="position-commands-alternate" type="bool" value="true"/>
+                <property name="position-commands-alternate" type="bool" value="false"/>
                 <property name="favorites" type="array"><value type="string" value="firefox-esr.desktop"/><value type="string" value="thunar.desktop"/><value type="string" value="org.gnome.Software.desktop"/><value type="string" value="xfce-settings-manager.desktop"/><value type="string" value="ramos-kur.desktop"/><value type="string" value="xfce4-terminal.desktop"/><value type="string" value="geany.desktop"/><value type="string" value="vlc.desktop"/><value type="string" value="galculator.desktop"/><value type="string" value="ramos-tema.desktop"/><value type="string" value="ramos-guvenlik.desktop"/><value type="string" value="ramos-wifi.desktop"/></property>
               </property>
               <property name="plugin-9" type="string" value="launcher">
@@ -265,7 +265,7 @@ jobs:
             gunbatimi) g=Fluent-round-orange-Dark; i=Fluent-orange-dark ;;
             orman) g=Fluent-round-green-Dark; i=Fluent-green-dark ;;
             okyanus) g=Fluent-round-teal-Dark; i=Fluent-teal-dark ;;
-            acik) g=Fluent-round-Light; i=Fluent ;;
+            acik) g=Fluent-round-Light; i=Fluent-light ;;
             *) exit 1 ;;
           esac
           xfconf-query -c xsettings -p /Net/ThemeName -s "$g"
@@ -488,6 +488,11 @@ jobs:
           chmod +x config/includes.chroot/usr/local/bin/ramos-guvenlik
 
           # --- Kurulum ekrani (Calamares) ---
+          # Masaustu yazilari acik zeminde de okunsun
+          mkdir -p $X/gtk-3.0 config/includes.chroot/etc/calamares/modules
+          printf 'XfdesktopIconView.view, XfdesktopIconView.view .label {\n  color: #ffffff;\n  text-shadow: 0 0 3px #000000, 1px 1px 2px #000000;\n}\nXfdesktopIconView.view .label {\n  background-color: rgba(15, 23, 42, 0.55);\n  border-radius: 6px;\n}\n' > $X/gtk-3.0/gtk.css
+          # Kurulumda varsayilan saat dilimi
+          printf -- '---\nregion: "Europe"\nzone: "Istanbul"\nlocaleGenPath: "/etc/locale.gen"\ngeoip:\n  style: "none"\n' > config/includes.chroot/etc/calamares/modules/locale.conf
           mkdir -p config/includes.chroot/usr/share/ramos config/includes.chroot/etc/systemd/system/multi-user.target.wants config/includes.chroot/etc/default/grub.d
           rsvg-convert -w 256 -h 256 config/includes.chroot/usr/share/ramos/start.svg -o config/includes.chroot/usr/share/ramos/logo.png
           printf '[Desktop Entry]\nType=Application\nName=RamOS Kur\nIcon=system-software-install\nExec=ramos-kur\nTryExec=calamares\nCategories=System;\n' > config/includes.chroot/usr/share/applications/ramos-kur.desktop
@@ -541,6 +546,7 @@ jobs:
           chroot $CHROOT /usr/sbin/update-grub
           BL
           sed -i '/^ *- sources-media/d; s/^branding: debian/branding: ramos/' /etc/calamares/settings.conf
+          cp /usr/share/ramos/logo.png /etc/skel/.face
           B=/etc/calamares/branding/ramos
           cp -r /etc/calamares/branding/debian $B
           cp /usr/share/ramos/logo.png $B/debian-logo.png
@@ -607,20 +613,25 @@ jobs:
 
           # --- Kilit ekrani ---
           mkdir -p config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d config/includes.chroot/etc/initramfs-tools/hooks config/includes.chroot/etc/initramfs-tools/conf.d
-          printf '[greeter]\ntheme-name=Fluent-round-Light\nicon-theme-name=Fluent\nfont-name=Inter 11\nbackground=/usr/share/backgrounds/ramos-acik.png\nuser-background=false\n' \
+          printf '[greeter]\ntheme-name=Fluent-round-Light\nicon-theme-name=Fluent-light\nfont-name=Inter 11\nbackground=/usr/share/backgrounds/ramos-acik.png\nuser-background=false\n' \
             > config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/90-ramos.conf
           # --- Kucuk acilis dosyasi: buyuk ekran karti suruculeri sistem acildiktan sonra yuklenir ---
           echo 'COMPRESS=zstd' > config/includes.chroot/etc/initramfs-tools/conf.d/ramos
           cat > config/includes.chroot/etc/initramfs-tools/hooks/zz-ramos-kucult <<'HK'
           #!/bin/sh
-          PREREQ="plymouth"
+          PREREQ=""
           prereqs() { echo "$PREREQ"; }
           case "$1" in prereqs) prereqs; exit 0 ;; esac
-          for d in amdgpu radeon nvidia i915 xe netronome liquidio qed bnx2x cxgb4 qlogic; do
-            rm -rf "$DESTDIR/usr/lib/firmware/$d" "$DESTDIR/lib/firmware/$d"
+          . /usr/share/initramfs-tools/hook-functions
+          # Moduller ve yazilimlari kancalardan SONRA kopyalanir: once kopyalat, sonra ayikla
+          apply_add_modules
+          K="$DESTDIR/usr/lib/modules/$version/kernel/drivers"
+          for d in gpu/drm/amd gpu/drm/nouveau gpu/drm/radeon gpu/drm/i915 gpu/drm/xe net/ethernet/netronome net/ethernet/cavium net/ethernet/qlogic net/ethernet/chelsio net/ethernet/broadcom/bnx2x scsi/qla2xxx; do
+            rm -rf "$K/$d"
           done
-          find "$DESTDIR" \( -path '*/drivers/gpu/drm/amd' -o -path '*/drivers/gpu/drm/nouveau' -o -path '*/drivers/gpu/drm/radeon' -o -path '*/drivers/gpu/drm/i915' -o -path '*/drivers/gpu/drm/xe' \) -prune -exec rm -rf {} +
-          depmod -b "$DESTDIR" "$version"
+          for d in amdgpu radeon nvidia i915 xe netronome liquidio qed bnx2x cxgb4 qlogic; do
+            rm -rf "$DESTDIR/usr/lib/firmware/$d"
+          done
           HK
           chmod +x config/includes.chroot/etc/initramfs-tools/hooks/zz-ramos-kucult
 

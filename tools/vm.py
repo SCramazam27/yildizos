@@ -97,6 +97,8 @@ class VM:
             if hits:
                 w = max(hits, key=lambda w: w[2]) if lowest else hits[0]
                 self.click(w[1], w[2])
+                time.sleep(0.5)
+                self.move(1240, 300)  # imlec dugmenin yazisini kapatmasin
                 return True
             time.sleep(4)
         return False
