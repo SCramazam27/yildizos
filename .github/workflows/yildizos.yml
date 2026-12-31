@@ -488,6 +488,9 @@ jobs:
           chmod +x config/includes.chroot/usr/local/bin/ramos-guvenlik
 
           # --- Kurulum ekrani (Calamares) ---
+          # Kurulu sistemde giris ekrani kullaniciyi listede gostersin
+          mkdir -p config/includes.chroot/etc/lightdm/lightdm.conf.d
+          printf '[Seat:*]\ngreeter-hide-users=false\n' > config/includes.chroot/etc/lightdm/lightdm.conf.d/90-ramos.conf
           # Masaustu yazilari acik zeminde de okunsun
           mkdir -p $X/gtk-3.0 config/includes.chroot/etc/calamares/modules
           printf 'XfdesktopIconView.view, XfdesktopIconView.view .label {\n  color: #ffffff;\n  text-shadow: 0 0 3px #000000, 1px 1px 2px #000000;\n}\nXfdesktopIconView.view .label {\n  background-color: rgba(15, 23, 42, 0.55);\n  border-radius: 6px;\n}\n' > $X/gtk-3.0/gtk.css
@@ -553,7 +556,7 @@ jobs:
           cp /usr/share/ramos/logo.png $B/welcome.png
           cp /usr/share/ramos/logo.png $B/slide1.png
           sed -i 's/^componentName: .*/componentName:   ramos/; s/\(productName: *\).*/\1RamOS/; s/\(shortProductName: *\).*/\1RamOS/; s/\( version: *\).*/\17.0/; s/\(shortVersion: *\).*/\17.0/; s/\(versionedName: *\).*/\1RamOS 7.0/; s/\(shortVersionedName: *\).*/\1RamOS 7.0/; s/\(bootloaderEntryName: *\).*/\1RamOS/; s#\(Url: *\)http.*#\1https://github.com/SCramazam27/yildizos#' $B/branding.desc
-          sed -i 's/Debian/RamOS/g' $B/show.qml
+          sed -i 's/Debian/RamOS/g; s#Welcome to RamOS GNU/Linux\.#RamOS kuruluyor.#; s#The rest of the installation is automated and should complete in a few minutes\.#Gerisi kendiliğinden yapılır, birkaç dakika sürer.#' $B/show.qml
           rm -f /etc/xdg/autostart/calamares-desktop-icon.desktop /usr/share/applications/calamares-install-debian.desktop
           # Windows'tan tanidik adlar
           adlandir() { [ -f "/usr/share/applications/$1" ] && sed -i "s/^Name=.*/Name=$2/; s/^Name\[tr\]=.*/Name[tr]=$2/" "/usr/share/applications/$1" || true; }
