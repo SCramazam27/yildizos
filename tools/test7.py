@@ -1,5 +1,5 @@
 """RamOS 7.0: acilis suresi, RAM, Wi-Fi, diske kurulum ve kurulu sistemin acilisi."""
-import glob, subprocess, sys, time, traceback
+import glob, os, subprocess, sys, time, traceback
 sys.path.insert(0, "tools")
 from vm import VM, live_args, MEASURE
 
@@ -34,6 +34,12 @@ def canli():
     run(vm, "xfce4-popup-whiskermenu"); time.sleep(5); vm.shot("b-baslat"); vm.key("esc"); time.sleep(2)
     vm.key("meta_l"); time.sleep(3); vm.shot("c-wintusu"); vm.key("esc"); time.sleep(2)
 
+    if not os.environ.get("YALNIZ"):
+        wifi(vm)
+    say("\n######## KURULUM")
+    kur(vm)
+
+def wifi(vm):
     say("\n######## WIFI (sanal radyo: mac80211_hwsim)")
     say(vm.sh("modprobe mac80211_hwsim radios=2; sleep 6; nmcli -t -f DEVICE,TYPE,STATE dev"))
     say(vm.sh("ufw allow in on wlan1; nmcli dev wifi hotspot ifname wlan1 ssid ramtest password ramos12345; sleep 8", 90))
@@ -46,7 +52,8 @@ def canli():
     vm.sh("nmcli dev disconnect wlan0; nmcli dev disconnect wlan1; rmmod mac80211_hwsim", 60)
     vm.type("exit"); vm.key("ret"); time.sleep(3)
 
-    say("\n######## KURULUM")
+
+def kur(vm):
     run(vm, "ramos-kur"); time.sleep(10); vm.shot("e-parola")
     vm.type("live"); vm.key("ret"); vm.idle(25); vm.shot("f-hosgeldin")
     ileri = r"^(İleri|Ileri|leri|Sonraki|İler1|Heri)$"
@@ -55,7 +62,7 @@ def canli():
     say("ileri3", vm.press(ileri)); time.sleep(10); vm.shot("i-bolum")
     say("diski sil", vm.press(r"^(sil|Sil)$", lowest=False)); time.sleep(5); vm.shot("j-bolum-secili")
     say("ileri4", vm.press(ileri)); time.sleep(6); vm.shot("k-kullanici")
-    vm.type("test"); vm.key("tab"); vm.key("tab"); vm.key("tab"); vm.type("test1"); vm.key("tab"); vm.type("test1")
+    vm.type("test"); vm.key("tab"); vm.key("tab"); vm.key("tab"); vm.type("deneme123"); vm.key("tab"); vm.type("deneme123")
     time.sleep(2); vm.shot("l-kullanici-dolu")
     say("ileri5", vm.press(ileri)); time.sleep(6); vm.shot("m-ozet")
     say("kur", vm.press(r"^(Kur|Yükle)$")); time.sleep(5); vm.shot("n-onay")
@@ -79,10 +86,11 @@ def kurulu():
         time.sleep(max(0, start + t - time.time()))
         vm.hmp(f"screendump out/disk-{t:03}.ppm")
     vm.shot("r-giris")
-    vm.type("test1"); vm.key("ret"); vm.idle(30); vm.shot("s-kurulu-masaustu")
+    vm.type("deneme123"); vm.key("ret"); vm.idle(30); vm.shot("s-kurulu-masaustu")
     vm.quit()
 
-for f in (soguk_acilis, canli, kurulu):
+import os
+for f in ((canli, kurulu) if os.environ.get("YALNIZ") else (soguk_acilis, canli, kurulu)):
     try:
         f()
     except BaseException:

@@ -28,7 +28,7 @@ jobs:
           mkdir -p out
           (cd iso && sha256sum -c *.sha256) | tee out/sha256.txt
           ls -l iso > out/boyut.txt
-          python3 tools/test7.py
+          YALNIZ="${{ github.event_name == 'workflow_dispatch' && 'kurulum' || '' }}" python3 tools/test7.py
           rm -f out/_ocr.ppm
           xorriso -osirrox on -indev iso/*.iso -extract /live/initrd.img /tmp/initrd.img
           ls -l /tmp/initrd.img >> out/boyut.txt
