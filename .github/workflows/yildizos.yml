@@ -633,7 +633,7 @@ jobs:
           set -e
           export FLATPAK_USER_DIR=/etc/skel/.local/share/flatpak
           flatpak remote-add --user --if-not-exists --subset=verified flathub-verified https://dl.flathub.org/repo/flathub.flatpakrepo
-          sed -i '/^\[core\]/a min-free-space-size=100MB' "$HOME/.local/share/flatpak/repo/config"
+          sed -i '/^\[core\]/a min-free-space-size=100MB' "$FLATPAK_USER_DIR/repo/config"
           # Magaza acilista arka planda calismasin
           rm -f /etc/xdg/autostart/org.gnome.Software.desktop
           # Dil, saat ve klavye: her acilista degil, bir kez burada
