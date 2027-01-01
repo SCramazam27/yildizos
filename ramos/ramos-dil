@@ -14,14 +14,18 @@ def uygula(secim, klavye_de):
     satirlar = [s for s in eski if not s.endswith("# ramos-dil")]
     env = {"LANG": yerel + ".UTF-8", "LANGUAGE": yerel + ":" + yerel[:2] + ":en"}
     satirlar += ["export %s=%s # ramos-dil" % x for x in env.items()]
-    open(yol, "w").write("\n".join(satirlar) + "\n")
+    yol_gecici = yol + ".tmp"
+    with open(yol_gecici, "w") as dosya:
+        dosya.write("\n".join(satirlar) + "\n")
+        dosya.flush()
+        os.fsync(dosya.fileno())
+    os.replace(yol_gecici, yol)
     os.environ.update(env)
     subprocess.run(["dbus-update-activation-environment", "--systemd", "LANG", "LANGUAGE"])
     if klavye_de:
         # Latin olmayan duzenlerde US yedek kalir; Alt+Shift ile gecilir
         d = klavye + (",us" if klavye in ("ru", "ua", "ara", "ir", "kr", "jp", "cn") else "")
         for p, t, v in [("/Default/XkbDisable", "bool", "false"), ("/Default/XkbLayout", "string", d),
-                        ("/Default/XkbVariant", "string", "," if "," in d else ""),
                         ("/Default/XkbOptions/Group", "string", "grp:alt_shift_toggle")]:
             subprocess.run(["xfconf-query", "-c", "keyboard-layout", "-p", p, "-n", "-t", t, "-s", v])
         subprocess.run(["setxkbmap", "-layout", d, "-option", "grp:alt_shift_toggle"])
