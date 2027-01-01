@@ -33,7 +33,8 @@ DILLER = {
 }
 
 def kod():
-    d = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "tr")[:2]
+    deger = os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "tr"
+    d = deger.replace("-", "_").split(".", 1)[0].split("_", 1)[0].lower()
     return d if d in _T else "en"
 
 _S = dict(zip(_A, _T[kod()].split("|")))

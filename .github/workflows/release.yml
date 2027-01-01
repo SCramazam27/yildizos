@@ -15,9 +15,18 @@ jobs:
         with: {name: ramos-iso, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}", path: iso}
       - env: {GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}"}
         run: |
-          cd iso && sha256sum -c *.sha256
+          set -euo pipefail
+          cd iso
+          shopt -s nullglob
+          iso_files=(*.iso)
+          checksum_files=(*.sha256)
+          [ "${#iso_files[@]}" -eq 1 ] || { echo "Tek bir ISO bekleniyor, bulunan: ${#iso_files[@]}"; exit 1; }
+          [ "${#checksum_files[@]}" -eq 1 ] || { echo "Tek bir SHA256 bekleniyor, bulunan: ${#checksum_files[@]}"; exit 1; }
+          sha256sum -c *.sha256
           f=$(ls *.iso)
-          # GitHub dosya siniri 2 GiB; asarsa parcalara bol
-          if [ "$(stat -c %s "$f")" -ge 2147483648 ]; then split -b 1900M -d --numeric-suffixes=1 "$f" "$f.00"; rm "$f"; fi
-          gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --title "RamOS ${TAG#v}" \
+          if [ "$(stat -c %s "$f")" -ge 2147483648 ]; then
+            echo "ISO, GitHub'ın 2 GiB dosya limitini aşıyor: $f"
+            exit 1
+          fi
+          gh release create "$TAG" "$f" "${f}.sha256" --repo "$GITHUB_REPOSITORY" --title "RamOS ${TAG#v}" \
             --notes "RamOS ${TAG#v} canlı ve kurulabilir ISO. Aşağıdaki .iso dosyasına dokunup indir."
