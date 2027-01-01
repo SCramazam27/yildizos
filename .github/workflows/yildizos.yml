@@ -39,7 +39,7 @@ jobs:
             --chroot-squashfs-compression-level 19 \
             --apt-indices false \
             --iso-volume RAMOS \
-            --bootappend-live "boot=live components=hostname,user-setup,lightdm noroot username=ramos user-fullname=RamOS hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
+            --bootappend-live "boot=live overlay-size=85% components=hostname,user-setup,lightdm noroot username=ramos user-fullname=RamOS hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
 
           cat > config/package-lists/ramos.list.chroot <<'LIST'
           xorg
@@ -618,6 +618,9 @@ jobs:
           find /usr/share/locale -mindepth 1 -maxdepth 1 -type d | grep -v -E '/(tr|en|en_GB|de|fr|es|it|ru|ar|fa|az|kk|uz|uk|pt|pt_BR|nl|pl|ja|ko|zh_CN|zh_TW)$' | xargs -r rm -rf
           find /usr/share/doc -type f ! -name copyright -delete
           rm -rf /usr/share/help /usr/share/javascript/mathjax/unpacked
+          # Paket listeleri silindigi icin kurucu bilinmeyen paket adinda durmasin
+          sed -i 's/- remove:/- try_remove:/' /etc/calamares/modules/packages.conf
+          grep -q try_remove /etc/calamares/modules/packages.conf
           apt-get clean
           rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin
           update-initramfs -u -k all
@@ -630,6 +633,7 @@ jobs:
           set -e
           export FLATPAK_USER_DIR=/etc/skel/.local/share/flatpak
           flatpak remote-add --user --if-not-exists --subset=verified flathub-verified https://dl.flathub.org/repo/flathub.flatpakrepo
+          sed -i '/^\[core\]/a min-free-space-size=100MB' "$HOME/.local/share/flatpak/repo/config"
           # Magaza acilista arka planda calismasin
           rm -f /etc/xdg/autostart/org.gnome.Software.desktop
           # Dil, saat ve klavye: her acilista degil, bir kez burada

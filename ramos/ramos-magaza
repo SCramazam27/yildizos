@@ -3,7 +3,7 @@
 import os, shutil, subprocess, threading
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GLib, GdkPixbuf, Pango
+from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
 REMOTE = "flathub-verified"
 KATALOG = [  # kategori, kimlik, ad, aciklama
@@ -100,7 +100,7 @@ class Magaza(Gtk.Window):
         sc.add(self.akis)
 
         alt = Gtk.Box(spacing=10)
-        self.durum = Gtk.Label(label="Hazır", xalign=0); self.durum.set_ellipsize(Pango.EllipsizeMode.END)
+        self.durum = Gtk.Label(label="Hazır", xalign=0); self.durum.set_line_wrap(True); self.durum.set_max_width_chars(60)
         self.cubuk = Gtk.ProgressBar(); self.cubuk.set_size_request(220, -1); self.cubuk.set_valign(Gtk.Align.CENTER)
         alt.pack_start(self.durum, True, True, 0); alt.pack_end(self.cubuk, False, False, 0)
         sag.pack_start(alt, False, False, 0)
@@ -191,7 +191,10 @@ class Magaza(Gtk.Window):
         def bitti(kod, hata):
             self.mesgul = None
             self.cubuk.set_fraction(1 if kod == 0 else 0)
+            if kod and ("disk" in hata or "space" in hata):
+                hata = "yeterli yer yok. Canlı sistemde büyük uygulamalar sığmayabilir; RamOS'u diske kur."
             self.durum.set_text(son if kod == 0 else "Olmadı: " + (hata or "internet bağlantısını denetle"))
+            self.durum.set_tooltip_text(self.durum.get_text())
             self.yenile()
         threading.Thread(target=is_, daemon=True).start()
 

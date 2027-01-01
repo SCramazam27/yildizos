@@ -38,6 +38,7 @@ def canli():
     say("arama kutusu", vm.press(r"^ara$", lowest=False)); time.sleep(1); vm.type("Hesap"); time.sleep(3)
     say("hesap makinesi kur", vm.press(r"^Kur$", lowest=True)); vm.idle(20); vm.shot("c4-kuruluyor")
     vm.idle(220); vm.shot("c5-kuruldu")
+    say(vm.sh("df -h / ; tail -3 /home/ramos/.xsession-errors", 60))
     say("magazadan kurulanlar:", vm.sh("su - ramos -c 'flatpak list --app --columns=application'", 60))
     say(vm.sh("pkill -f bin/ramos-magaza; true"))
 
