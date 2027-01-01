@@ -1,0 +1,128 @@
+#!/usr/bin/python3
+# RamOS Baslat menusu (Windows 11 tarzi). Acikken yeniden calistirilirsa kapanir.
+import fcntl, os, signal, subprocess, sys
+kilit = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "ramos-baslat.kilit"), "a+")
+try:
+    fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    kilit.seek(0)
+    try:
+        os.kill(int(kilit.read()), signal.SIGTERM)
+    except (ValueError, OSError):
+        pass
+    sys.exit(0)
+kilit.truncate(0); kilit.write(str(os.getpid())); kilit.flush()
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, Gio, GLib, Pango
+sys.path.insert(0, "/usr/local/lib/ramos")
+from ramos_i18n import _
+
+SABIT = ["firefox-esr", "thunar", "ramos-magaza", "xfce-settings-manager", "ramos-dil", "ramos-kur",
+         "xfce4-terminal", "org.xfce.mousepad", "mousepad", "geany", "vlc", "galculator", "ramos-tema",
+         "ramos-guvenlik", "ramos-wifi", "atril", "xfce4-taskmanager", "winetricks", "org.gnome.Software"]
+CSS = b"""
+.menu { border-radius: 14px; border: 1px solid alpha(@theme_fg_color, 0.18); padding: 20px 22px 12px 22px; }
+.menu entry { border-radius: 20px; min-height: 38px; }
+.bolum { font-weight: bold; }
+.uyg { background: none; border: none; box-shadow: none; border-radius: 8px; padding: 10px 2px; }
+.uyg:hover, .uyg:focus { background: alpha(@theme_fg_color, 0.09); }
+"""
+
+class Menu(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="RamOS Start")
+        self.set_decorated(False); self.set_keep_above(True); self.set_resizable(False)
+        self.set_skip_taskbar_hint(True); self.set_skip_pager_hint(True)
+        self.set_size_request(660, 640)
+        css = Gtk.CssProvider(); css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        tum = [a for a in Gio.AppInfo.get_all() if a.should_show()]
+        self.tum = sorted(tum, key=lambda a: GLib.utf8_collate_key(a.get_display_name(), -1))
+        kimlik = {a.get_id(): a for a in self.tum}
+        self.sabit = [kimlik[s + ".desktop"] for s in SABIT if s + ".desktop" in kimlik][:18]
+        self.hepsi = False
+
+        kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14); kutu.get_style_context().add_class("menu")
+        self.add(kutu)
+        self.ara = Gtk.SearchEntry(); self.ara.set_placeholder_text(_("ara"))
+        self.ara.connect("changed", lambda *a: self.doldur())
+        self.ara.connect("activate", lambda *a: self.gorunen and self.ac(self.gorunen[0]))
+        kutu.pack_start(self.ara, False, False, 0)
+        ust = Gtk.Box()
+        self.baslik = Gtk.Label(xalign=0); self.baslik.get_style_context().add_class("bolum")
+        ust.pack_start(self.baslik, True, True, 0)
+        self.gecis = Gtk.Button(); self.gecis.connect("clicked", self.degistir)
+        ust.pack_end(self.gecis, False, False, 0)
+        kutu.pack_start(ust, False, False, 0)
+        sc = Gtk.ScrolledWindow(); sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.akis = Gtk.FlowBox(); self.akis.set_valign(Gtk.Align.START); self.akis.set_homogeneous(True)
+        self.akis.set_min_children_per_line(6); self.akis.set_max_children_per_line(6)
+        self.akis.set_selection_mode(Gtk.SelectionMode.NONE)
+        sc.add(self.akis); kutu.pack_start(sc, True, True, 0)
+        kutu.pack_start(Gtk.Separator(), False, False, 0)
+        alt = Gtk.Box(spacing=8)
+        alt.pack_start(Gtk.Image.new_from_icon_name("avatar-default-symbolic", Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+        ad = GLib.get_real_name()
+        alt.pack_start(Gtk.Label(label=ad if ad != "Unknown" else GLib.get_user_name()), False, False, 0)
+        for simge, ipucu, komut in [("system-shutdown-symbolic", "guc", ["xfce4-session-logout"]),
+                                    ("system-lock-screen-symbolic", "kilit", ["xfce4-screensaver-command", "--lock"]),
+                                    ("preferences-system-symbolic", "ayarlar", ["xfce4-settings-manager"])]:
+            d = Gtk.Button.new_from_icon_name(simge, Gtk.IconSize.BUTTON); d.set_tooltip_text(_(ipucu))
+            d.connect("clicked", lambda w, k=komut: (subprocess.Popen(k, start_new_session=True), Gtk.main_quit()))
+            alt.pack_end(d, False, False, 0)
+        kutu.pack_start(alt, False, False, 0)
+        self.connect("focus-out-event", lambda *a: Gtk.main_quit())
+        self.connect("key-press-event", self.tus)
+        self.connect("size-allocate", self.yerlestir)
+        self.doldur()
+
+    def doldur(self):
+        metin = self.ara.get_text().casefold().strip()
+        if metin:
+            self.gorunen = [a for a in self.tum if metin in (a.get_display_name() + " " + (a.get_name() or "") + " " + (a.get_executable() or "")).casefold()]
+        else:
+            self.gorunen = self.tum if self.hepsi else self.sabit
+        self.baslik.set_text(_("yok") if not self.gorunen else _("tumu") if metin or self.hepsi else _("sabit"))
+        self.gecis.set_label(_("geri") if self.hepsi else _("tumu"))
+        for c in self.akis.get_children():
+            c.destroy()
+        for a in self.gorunen:
+            d = Gtk.Button(); d.get_style_context().add_class("uyg"); d.set_tooltip_text(a.get_display_name())
+            k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            resim = Gtk.Image.new_from_gicon(a.get_icon() or Gio.ThemedIcon.new("application-x-executable"), Gtk.IconSize.DIALOG)
+            resim.set_pixel_size(40)
+            e = Gtk.Label(label=a.get_display_name()); e.set_max_width_chars(11); e.set_width_chars(11)
+            e.set_ellipsize(Pango.EllipsizeMode.END); e.set_justify(Gtk.Justification.CENTER)
+            e.set_line_wrap(True); e.set_lines(2)
+            k.pack_start(resim, False, False, 0); k.pack_start(e, False, False, 0); d.add(k)
+            d.connect("clicked", lambda w, a=a: self.ac(a))
+            self.akis.add(d)
+        self.akis.show_all()
+
+    def degistir(self, *a):
+        self.hepsi = not self.hepsi
+        self.ara.set_text("")
+        self.doldur()
+
+    def ac(self, a):
+        a.launch([], Gdk.Display.get_default().get_app_launch_context())
+        Gtk.main_quit()
+
+    def tus(self, w, e):
+        if e.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit(); return True
+        if not self.ara.is_focus() and Gdk.keyval_to_unicode(e.keyval) > 32:
+            self.ara.grab_focus_without_selecting()
+            return self.ara.event(e)
+        return False
+
+    def yerlestir(self, w, alan):
+        g = Gdk.Display.get_default()
+        a = (g.get_primary_monitor() or g.get_monitor(0)).get_workarea()
+        self.move(a.x + (a.width - alan.width) // 2, a.y + a.height - alan.height - 10)
+
+signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+m = Menu(); m.show_all(); m.present(); m.ara.grab_focus()
+Gtk.main()

@@ -31,7 +31,7 @@ def canli():
     vm.idle(90)
     measure(vm, "CANLI")
     vm.shot("a-masaustu")
-    run(vm, "xfce4-popup-whiskermenu"); time.sleep(5); vm.shot("b-baslat"); vm.key("esc"); time.sleep(2)
+    run(vm, "ramos-baslat"); time.sleep(6); vm.shot("b-baslat"); vm.key("esc"); time.sleep(2)
     vm.key("meta_l"); time.sleep(3); vm.shot("c-wintusu"); vm.key("esc"); time.sleep(2)
     vm.key("meta_l-a"); time.sleep(6); vm.shot("c2-hizli"); vm.key("esc"); time.sleep(2)
     run(vm, "ramos-magaza"); time.sleep(45); vm.shot("c3-magaza")
@@ -39,6 +39,14 @@ def canli():
     say("hesap makinesi kur", vm.press(r"^Kur$", lowest=True)); vm.idle(20); vm.shot("c4-kuruluyor")
     vm.idle(220); vm.shot("c5-kuruldu")
     say(vm.sh("df -h / ; tail -3 /home/ramos/.xsession-errors", 60))
+    # dil degistirme: Almanca, Arapca, Japonca, sonra yine Turkce
+    for d in ("de", "ar", "ja", "tr"):
+        say(d, vm.sh("su - ramos -c 'DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR=/run/user/1000 ramos-dil --uygula %s'" % d, 60))
+        time.sleep(8); vm.shot("l-%s-masaustu" % d)
+        vm.key("meta_l"); time.sleep(6); vm.shot("l-%s-baslat" % d); vm.key("esc"); time.sleep(2)
+        vm.key("meta_l-a"); time.sleep(6); vm.shot("l-%s-hizli" % d); vm.key("esc"); time.sleep(2)
+        run(vm, "ramos-magaza"); time.sleep(8); vm.shot("l-%s-magaza" % d); say(vm.sh("pkill -f bin/ramos-magaza; true"))
+    say("locale:", vm.sh("locale -a", 30))
     say("magazadan kurulanlar:", vm.sh("su - ramos -c 'flatpak list --app --columns=application'", 60))
     say(vm.sh("pkill -f bin/ramos-magaza; true"))
 

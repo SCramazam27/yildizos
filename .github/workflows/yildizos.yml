@@ -1,4 +1,4 @@
-# RamOS 8.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+# RamOS 8.1 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
 name: RamOS ISO
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
       - name: Araçları kur
         run: |
           apt-get update
-          apt-get install -y live-build ca-certificates git gtk-update-icon-cache librsvg2-bin sassc fonts-dejavu-core
+          apt-get install -y live-build ca-certificates git gtk-update-icon-cache librsvg2-bin sassc fonts-dejavu-core python3
 
       - uses: actions/checkout@v4
 
@@ -68,6 +68,24 @@ jobs:
           xfce4-screensaver
           gtk2-engines-murrine
           firefox-esr-l10n-tr
+          firefox-esr-l10n-de
+          firefox-esr-l10n-fr
+          firefox-esr-l10n-es-es
+          firefox-esr-l10n-it
+          firefox-esr-l10n-pt-br
+          firefox-esr-l10n-ru
+          firefox-esr-l10n-uk
+          firefox-esr-l10n-ar
+          firefox-esr-l10n-fa
+          firefox-esr-l10n-ja
+          firefox-esr-l10n-zh-cn
+          firefox-esr-l10n-ko
+          firefox-esr-l10n-nl
+          firefox-esr-l10n-pl
+          firefox-esr-l10n-id
+          fonts-droid-fallback
+          brightnessctl
+          libnotify-bin
           wine
           wine64
           arc-theme
@@ -215,16 +233,8 @@ jobs:
               <property name="plugin-8" type="string" value="separator">
                 <property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/>
               </property>
-              <property name="plugin-1" type="string" value="whiskermenu">
-                <property name="button-icon" type="string" value="/usr/share/ramos/start.svg"/>
-                <property name="show-button-title" type="bool" value="false"/>
-                <property name="menu-width" type="int" value="620"/>
-                <property name="menu-height" type="int" value="660"/>
-                <property name="view-mode" type="int" value="0"/>
-                <property name="launcher-icon-size" type="int" value="4"/>
-                <property name="position-search-alternate" type="bool" value="false"/>
-                <property name="position-commands-alternate" type="bool" value="false"/>
-                <property name="favorites" type="array"><value type="string" value="firefox-esr.desktop"/><value type="string" value="thunar.desktop"/><value type="string" value="ramos-magaza.desktop"/><value type="string" value="xfce-settings-manager.desktop"/><value type="string" value="ramos-kur.desktop"/><value type="string" value="xfce4-terminal.desktop"/><value type="string" value="geany.desktop"/><value type="string" value="vlc.desktop"/><value type="string" value="galculator.desktop"/><value type="string" value="ramos-tema.desktop"/><value type="string" value="ramos-guvenlik.desktop"/><value type="string" value="ramos-wifi.desktop"/></property>
+              <property name="plugin-1" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="baslat.desktop"/></property>
               </property>
               <property name="plugin-9" type="string" value="launcher">
                 <property name="items" type="array"><value type="string" value="ara.desktop"/></property>
@@ -254,9 +264,10 @@ jobs:
             </property>
           </channel>
           XML
-          mkdir -p $X/xfce4/panel/launcher-9 $X/xfce4/panel/launcher-11
+          mkdir -p $X/xfce4/panel/launcher-9 $X/xfce4/panel/launcher-11 $X/xfce4/panel/launcher-1
+          printf '[Desktop Entry]\nType=Application\nName=Start\nIcon=/usr/share/ramos/start.svg\nExec=ramos-baslat\n' > $X/xfce4/panel/launcher-1/baslat.desktop
           printf '[Desktop Entry]\nType=Application\nName=Hizli Ayarlar\nIcon=preferences-system-symbolic\nExec=ramos-hizli\n' > $X/xfce4/panel/launcher-11/hizli.desktop
-          printf '[Desktop Entry]\nType=Application\nName=Ara\nIcon=system-search\nExec=xfce4-popup-whiskermenu\n' > $X/xfce4/panel/launcher-9/ara.desktop
+          printf '[Desktop Entry]\nType=Application\nName=Ara\nIcon=system-search\nExec=ramos-baslat\n' > $X/xfce4/panel/launcher-9/ara.desktop
           printf '[Desktop Entry]\nType=Application\nName=Windows tusu\nExec=xcape -e "Super_L=Control_L|Escape"\n' > $X/autostart/ramos-wintusu.desktop
           printf '[user]\npinned=firefox-esr;thunar;ramos-magaza;xfce4-terminal;ramos-wifi;ramos-tema;ramos-guvenlik;\n' > $X/xfce4/panel/docklike-2.rc
 
@@ -447,9 +458,9 @@ jobs:
           #!/bin/sh
           # Secilen klasoru yalnizca bu bilgisayara acik yerel sunucuda calistirir
           d=$(zenity --file-selection --directory --title="Oyun klasörünü seç") || exit 0
-          xfce4-terminal --title="Oyun sunucusu (kapatınca durur)" -x python3 -m http.server 8000 --bind 128.0.0.1 --directory "$d" &
+          xfce4-terminal --title="Oyun sunucusu (kapatınca durur)" -x python3 -m http.server 8000 --bind 128.1.0.1 --directory "$d" &
           sleep 2
-          firefox-esr http://128.0.0.1:8000/
+          firefox-esr http://128.1.0.1:8000/
           SH
           cat > config/includes.chroot/usr/local/bin/ramos-hosgeldin <<'SH'
           #!/bin/sh
@@ -501,10 +512,22 @@ jobs:
           chmod +x config/includes.chroot/usr/local/bin/ramos-guvenlik
 
           # --- Magaza, Hizli Ayarlar, AppImage ---
-          install -m755 "$GITHUB_WORKSPACE"/ramos/ramos-magaza "$GITHUB_WORKSPACE"/ramos/ramos-hizli "$GITHUB_WORKSPACE"/ramos/ramos-appimage config/includes.chroot/usr/local/bin/
+          install -m755 "$GITHUB_WORKSPACE"/ramos/ramos-magaza "$GITHUB_WORKSPACE"/ramos/ramos-hizli "$GITHUB_WORKSPACE"/ramos/ramos-appimage "$GITHUB_WORKSPACE"/ramos/ramos-baslat "$GITHUB_WORKSPACE"/ramos/ramos-dil config/includes.chroot/usr/local/bin/
+          install -D -m644 "$GITHUB_WORKSPACE"/ramos/ramos_i18n.py config/includes.chroot/usr/local/lib/ramos/ramos_i18n.py
           A=config/includes.chroot/usr/share/applications
-          printf '[Desktop Entry]\nType=Application\nName=RamOS Mağaza\nComment=Doğrulanmış uygulamaları kur\nIcon=system-software-install\nExec=ramos-magaza\nStartupWMClass=ramos-magaza\nCategories=System;PackageManager;\n' > $A/ramos-magaza.desktop
-          printf '[Desktop Entry]\nType=Application\nName=Hızlı Ayarlar\nIcon=preferences-system\nExec=ramos-hizli\nCategories=Settings;\n' > $A/ramos-hizli.desktop
+          PYTHONDONTWRITEBYTECODE=1 python3 - "$GITHUB_WORKSPACE/ramos" "$A" <<'PY'
+          import sys
+          sys.path.insert(0, sys.argv[1])
+          import ramos_i18n as r
+          for dosya, anahtar, simge, ek in [("ramos-magaza", "magaza", "system-software-install", "StartupWMClass=ramos-magaza\nCategories=System;PackageManager;"),
+                                            ("ramos-hizli", "hizli", "preferences-system", "Categories=Settings;"),
+                                            ("ramos-dil", "dil", "preferences-desktop-locale", "Categories=Settings;")]:
+              i = r._A.index(anahtar)
+              adlar = "".join("Name[%s]=%s\n" % (k, v.split("|")[i]) for k, v in r._T.items())
+              adlar = adlar.replace("Name[zh]", "Name[zh_CN]").replace("Name[pt]", "Name[pt_BR]")
+              open("%s/%s.desktop" % (sys.argv[2], dosya), "w", encoding="utf-8").write(
+                  "[Desktop Entry]\nType=Application\nName=%s\n%sIcon=%s\nExec=%s\n%s\n" % (r._T["en"].split("|")[i], adlar, simge, dosya, ek))
+          PY
           printf '[Desktop Entry]\nType=Application\nName=AppImage çalıştır\nIcon=application-x-executable\nExec=ramos-appimage %%f\nMimeType=application/vnd.appimage;application/x-iso9660-appimage;\nNoDisplay=true\n' > $A/ramos-appimage.desktop
           printf '[Default Applications]\napplication/vnd.appimage=ramos-appimage.desktop\napplication/x-iso9660-appimage=ramos-appimage.desktop\n' > config/includes.chroot/etc/skel/.config/mimeapps.list
           # Kurulu sistemin acilis menusu arka plani
@@ -578,11 +601,11 @@ jobs:
           cp /usr/share/ramos/logo.png $B/debian-logo.png
           cp /usr/share/ramos/logo.png $B/welcome.png
           cp /usr/share/ramos/logo.png $B/slide1.png
-          sed -i 's/^componentName: .*/componentName:   ramos/; s/\(productName: *\).*/\1RamOS/; s/\(shortProductName: *\).*/\1RamOS/; s/\( version: *\).*/\18.0/; s/\(shortVersion: *\).*/\18.0/; s/\(versionedName: *\).*/\1RamOS 8.0/; s/\(shortVersionedName: *\).*/\1RamOS 8.0/; s/\(bootloaderEntryName: *\).*/\1RamOS/; s#\(Url: *\)http.*#\1https://github.com/SCramazam27/yildizos#' $B/branding.desc
+          sed -i 's/^componentName: .*/componentName:   ramos/; s/\(productName: *\).*/\1RamOS/; s/\(shortProductName: *\).*/\1RamOS/; s/\( version: *\).*/\18.1/; s/\(shortVersion: *\).*/\18.1/; s/\(versionedName: *\).*/\1RamOS 8.1/; s/\(shortVersionedName: *\).*/\1RamOS 8.1/; s/\(bootloaderEntryName: *\).*/\1RamOS/; s#\(Url: *\)http.*#\1https://github.com/SCramazam27/yildizos#' $B/branding.desc
           sed -i 's/Debian/RamOS/g; s#Welcome to RamOS GNU/Linux\.#RamOS kuruluyor.#; s#The rest of the installation is automated and should complete in a few minutes\.#Gerisi kendiliğinden yapılır, birkaç dakika sürer.#' $B/show.qml
           rm -f /etc/xdg/autostart/calamares-desktop-icon.desktop /usr/share/applications/calamares-install-debian.desktop
           # Windows'tan tanidik adlar
-          adlandir() { [ -f "/usr/share/applications/$1" ] && sed -i "s/^Name=.*/Name=$2/; s/^Name\[tr\]=.*/Name[tr]=$2/" "/usr/share/applications/$1" || true; }
+          adlandir() { [ -f "/usr/share/applications/$1" ] && sed -i "/^Name\[tr\]=/d; /^\[Desktop Entry\]/a Name[tr]=$2" "/usr/share/applications/$1" || true; }
           adlandir thunar.desktop "Dosya Gezgini"
           adlandir xfce-settings-manager.desktop "Ayarlar"
           adlandir xfce4-taskmanager.desktop "Görev Yöneticisi"
@@ -600,9 +623,9 @@ jobs:
                       if o.get("name") == k:
                           d.remove(o)
                   E.SubElement(d, "property", name=k, type="string", value=v)
-          put("commands", {"<Primary>Escape": "xfce4-popup-whiskermenu", "<Super>e": "thunar", "<Super>i": "xfce4-settings-manager", "<Super>a": "ramos-hizli",
+          put("commands", {"<Primary>Escape": "ramos-baslat", "<Super>e": "thunar", "<Super>i": "xfce4-settings-manager", "<Super>a": "ramos-hizli",
               "<Super>l": "xfce4-screensaver-command --lock", "<Primary><Shift>Escape": "xfce4-taskmanager"})
-          put("xfwm4", {"<Super>d": "show_desktop_key", "<Super>Left": "tile_left_key", "<Super>Right": "tile_right_key", "<Super>Up": "maximize_window_key"})
+          put("xfwm4", {"<Super>d": "show_desktop_key", "<Super>Left": "tile_left_key", "<Super>Right": "tile_right_key", "<Super>Up": "maximize_window_key", "<Super>Down": "hide_window_key"})
           t.write(p, xml_declaration=True, encoding="UTF-8")
           PY
           # RAM: bosta duran hizmetler acilmasin (gerektiginde kendiliginden baslar)
@@ -615,7 +638,7 @@ jobs:
           # Boyut: indirme 2 GB altinda kalsin (kurumsal sunucu yazilimlari, belgeler, az kullanilan diller)
           rm -rf /usr/lib/firmware/netronome /usr/lib/firmware/mellanox /usr/lib/firmware/mrvl/prestera /usr/lib/firmware/liquidio /usr/lib/firmware/qed
           rm -rf /usr/lib/firmware/nvidia/tesla /usr/lib/firmware/nvidia/535*
-          find /usr/share/locale -mindepth 1 -maxdepth 1 -type d | grep -v -E '/(tr|en|en_GB|de|fr|es|it|ru|ar|fa|az|kk|uz|uk|pt|pt_BR|nl|pl|ja|ko|zh_CN|zh_TW)$' | xargs -r rm -rf
+          find /usr/share/locale -mindepth 1 -maxdepth 1 -type d | grep -v -E '/(tr|en|en_GB|de|fr|es|it|ru|ar|fa|az|kk|uz|uk|pt|pt_BR|nl|pl|ja|ko|zh_CN|zh_TW|id)$' | xargs -r rm -rf
           find /usr/share/doc -type f ! -name copyright -delete
           rm -rf /usr/share/help /usr/share/javascript/mathjax/unpacked
           # Paket listeleri silindigi icin kurucu bilinmeyen paket adinda durmasin
@@ -637,7 +660,9 @@ jobs:
           # Magaza acilista arka planda calismasin
           rm -f /etc/xdg/autostart/org.gnome.Software.desktop
           # Dil, saat ve klavye: her acilista degil, bir kez burada
-          sed -i 's/^# *tr_TR.UTF-8/tr_TR.UTF-8/' /etc/locale.gen
+          for l in tr_TR en_US en_GB de_DE fr_FR es_ES it_IT pt_BR ru_RU uk_UA az_AZ ar_SA fa_IR ja_JP zh_CN ko_KR nl_NL pl_PL id_ID; do
+            sed -i -E "s/^# *($l(\.UTF-8)? UTF-8)/\1/" /etc/locale.gen
+          done
           locale-gen
           update-locale LANG=tr_TR.UTF-8
           ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime
@@ -686,7 +711,7 @@ jobs:
           # Daha hizli acilis: canli sistemde gereksiz isler
           systemctl mask NetworkManager-wait-online.service man-db.timer e2scrub_all.timer e2scrub_reap.service
           plymouth-set-default-theme ramos
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RamOS 8.0"/' /usr/lib/os-release
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RamOS 8.1"/' /usr/lib/os-release
           HOOK
 
           chmod +x config/hooks/normal/9000-ramos.hook.chroot config/includes.chroot/usr/local/bin/ramos-tema
@@ -716,15 +741,15 @@ jobs:
           export MKSQUASHFS_OPTIONS="-b 1M"
           lb build
           ls -l binary/live/ . || true
-          mv ./*.iso ramos-8.0.iso
-          sha256sum ramos-8.0.iso > ramos-8.0.iso.sha256
+          mv ./*.iso ramos-8.1.iso
+          sha256sum ramos-8.1.iso > ramos-8.1.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
           name: ramos-iso
           path: |
-            /build/ramos-8.0.iso
-            /build/ramos-8.0.iso.sha256
+            /build/ramos-8.1.iso
+            /build/ramos-8.1.iso.sha256
           compression-level: 0
           retention-days: 3
