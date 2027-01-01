@@ -1,0 +1,6 @@
+#!/bin/sh
+# AppImage dosyasini onay alip calistirir.
+f="$1"; [ -f "$f" ] || exit 1
+zenity --question --width=420 --title="Uygulamayı çalıştır" \
+  --text="$(basename "$f" | sed 's/&/\&amp;/g; s/</\&lt;/g') dosyası bir program.\n\nKaynağına güveniyorsan çalıştır." || exit 0
+chmod +x "$f" && exec "$f"

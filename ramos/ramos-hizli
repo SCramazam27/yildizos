@@ -1,0 +1,106 @@
+#!/usr/bin/python3
+# Hizli Ayarlar: sag altta acilan panel (Windows 11 tarzi).
+import fcntl, os, subprocess, sys
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+kilit = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "ramos-hizli.kilit"), "w")
+try:
+    fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    sys.exit(0)
+
+def cikti(*a):
+    try:
+        return subprocess.run(a, capture_output=True, text=True, timeout=4, env=dict(os.environ, LC_ALL="C")).stdout
+    except Exception:
+        return ""
+
+def calistir(*a):
+    subprocess.Popen(a)
+
+CSS = b"""
+.panel { border-radius: 12px; border: 1px solid alpha(@theme_fg_color, 0.18); padding: 14px; }
+.karo { border-radius: 8px; min-width: 96px; min-height: 58px; }
+.karo:checked { background-image: none; background-color: #2563eb; color: #ffffff; }
+"""
+
+class Panel(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Hızlı Ayarlar")
+        self.set_decorated(False); self.set_resizable(False); self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True); self.set_skip_pager_hint(True)
+        css = Gtk.CssProvider(); css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12); kutu.get_style_context().add_class("panel")
+        self.add(kutu)
+        izgara = Gtk.Grid(row_spacing=8, column_spacing=8, column_homogeneous=True)
+        kutu.pack_start(izgara, False, False, 0)
+
+        koyu = "Dark" in cikti("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName")
+        gece = os.path.expanduser("~/.cache/ramos-gece-isigi")
+        karolar = [
+            ("Wi-Fi", "network-wireless-symbolic", cikti("nmcli", "radio", "wifi").strip() == "enabled",
+             lambda a: calistir("nmcli", "radio", "wifi", "on" if a else "off")),
+            ("Bluetooth", "bluetooth-active-symbolic", bool(os.path.isdir("/sys/class/bluetooth") and os.listdir("/sys/class/bluetooth")) and "Powered: yes" in cikti("bluetoothctl", "show"),
+             lambda a: calistir("bluetoothctl", "power", "on" if a else "off")),
+            ("Koyu tema", "weather-clear-night-symbolic", koyu,
+             lambda a: calistir("ramos-tema", "gece" if a else "acik")),
+            ("Gece ışığı", "display-brightness-symbolic", os.path.exists(gece), lambda a: self.gece_isigi(a, gece)),
+            ("Sessiz", "audio-volume-muted-symbolic", "yes" in cikti("pactl", "get-sink-mute", "@DEFAULT_SINK@"),
+             lambda a: calistir("pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if a else "0")),
+            ("Rahatsız etme", "notifications-disabled-symbolic", cikti("xfconf-query", "-c", "xfce4-notifyd", "-p", "/do-not-disturb").strip() == "true",
+             lambda a: calistir("xfconf-query", "-c", "xfce4-notifyd", "-p", "/do-not-disturb", "-n", "-t", "bool", "-s", "true" if a else "false")),
+        ]
+        for i, (ad, simge, acik, is_) in enumerate(karolar):
+            d = Gtk.ToggleButton(); d.get_style_context().add_class("karo")
+            ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); ic.set_valign(Gtk.Align.CENTER)
+            ic.pack_start(Gtk.Image.new_from_icon_name(simge, Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+            ic.pack_start(Gtk.Label(label=ad), False, False, 0)
+            d.add(ic); d.set_active(acik)
+            d.connect("toggled", lambda w, f=is_: f(w.get_active()))
+            izgara.attach(d, i % 3, i // 3, 1, 1)
+
+        ses = Gtk.Box(spacing=10)
+        ses.pack_start(Gtk.Image.new_from_icon_name("audio-volume-high-symbolic", Gtk.IconSize.BUTTON), False, False, 0)
+        s = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1); s.set_draw_value(False)
+        v = cikti("pactl", "get-sink-volume", "@DEFAULT_SINK@")
+        s.set_value(int(v.split("%")[0].split()[-1]) if "%" in v else 50)
+        s.connect("value-changed", lambda w: calistir("pactl", "set-sink-volume", "@DEFAULT_SINK@", "%d%%" % w.get_value()))
+        ses.pack_start(s, True, True, 0); kutu.pack_start(ses, False, False, 0)
+
+        alt = Gtk.Box(spacing=6)
+        for simge, ipucu, komut in [("edit-find-symbolic", "Ekran alıntısı", ["xfce4-screenshooter", "-r"]),
+                                    ("preferences-system-symbolic", "Ayarlar", ["xfce4-settings-manager"])]:
+            alt.pack_start(self.dugme(simge, ipucu, komut), False, False, 0)
+        for simge, ipucu, komut in [("system-shutdown-symbolic", "Kapat / yeniden başlat", ["xfce4-session-logout"]),
+                                    ("system-lock-screen-symbolic", "Kilitle", ["xfce4-screensaver-command", "--lock"])]:
+            alt.pack_end(self.dugme(simge, ipucu, komut), False, False, 0)
+        kutu.pack_start(alt, False, False, 0)
+
+        self.connect("focus-out-event", lambda *_: Gtk.main_quit())
+        self.connect("key-press-event", lambda w, e: e.keyval == Gdk.KEY_Escape and Gtk.main_quit())
+        self.connect("size-allocate", self.yerlestir)
+
+    def dugme(self, simge, ipucu, komut):
+        d = Gtk.Button.new_from_icon_name(simge, Gtk.IconSize.BUTTON); d.set_tooltip_text(ipucu)
+        d.connect("clicked", lambda _: (calistir(*komut), Gtk.main_quit()))
+        return d
+
+    def yerlestir(self, w, alan):
+        ekran = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+        a = ekran.get_workarea()
+        self.move(a.x + a.width - alan.width - 10, a.y + a.height - alan.height - 10)
+
+    def gece_isigi(self, ac, isaret):
+        if ac:
+            calistir("redshift", "-P", "-O", "4200")
+            os.makedirs(os.path.dirname(isaret), exist_ok=True); open(isaret, "w").close()
+        else:
+            calistir("redshift", "-x")
+            if os.path.exists(isaret):
+                os.unlink(isaret)
+
+Panel().show_all()
+Gtk.main()

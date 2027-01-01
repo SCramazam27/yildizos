@@ -33,6 +33,13 @@ def canli():
     vm.shot("a-masaustu")
     run(vm, "xfce4-popup-whiskermenu"); time.sleep(5); vm.shot("b-baslat"); vm.key("esc"); time.sleep(2)
     vm.key("meta_l"); time.sleep(3); vm.shot("c-wintusu"); vm.key("esc"); time.sleep(2)
+    vm.key("meta_l-a"); time.sleep(6); vm.shot("c2-hizli"); vm.key("esc"); time.sleep(2)
+    run(vm, "ramos-magaza"); time.sleep(45); vm.shot("c3-magaza")
+    say("arama kutusu", vm.press(r"^ara$", lowest=False)); time.sleep(1); vm.type("Hesap"); time.sleep(3)
+    say("hesap makinesi kur", vm.press(r"^Kur$", lowest=True)); vm.idle(20); vm.shot("c4-kuruluyor")
+    vm.idle(220); vm.shot("c5-kuruldu")
+    say("magazadan kurulanlar:", vm.sh("su - ramos -c 'flatpak list --app --columns=application'", 60))
+    say(vm.sh("pkill -f bin/ramos-magaza; true"))
 
     if not os.environ.get("YALNIZ"):
         wifi(vm)
