@@ -1,0 +1,368 @@
+#!/usr/bin/python3
+"""RamOS komut satiri araclari: yedekleme, geri yukleme ve tanilama.
+
+Bu arac grafik arayuze bagimli degildir; yalnizca Python standart kutuphanesini
+kullanir. Yedekler home/ koklu tar arsivleridir ve yanlarinda SHA-256 dosyasi
+olusturur.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import platform
+import posixpath
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path, PurePosixPath
+
+# Bu dizinler kullanici verisi degil, yeniden olusturulabilir onbelleklerdir.
+ATLANAN = (".cache", ".local/share/Trash", ".local/share/thumbnails")
+
+
+def _sha256(yol):
+    h = hashlib.sha256()
+    with open(yol, "rb") as f:
+        for blok in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(blok)
+    return h.hexdigest()
+
+
+def _arsiv_yolu(hedef, sikistirilmis=False):
+    damga = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    uzanti = ".tar.gz" if sikistirilmis else ".tar"
+    taban = hedef / ("ramos-yedek-" + damga)
+    yol = Path(str(taban) + uzanti)
+    n = 1
+    while yol.exists() or Path(str(yol) + ".sha256").exists():
+        yol = Path(str(taban) + "-%d" % n + uzanti)
+        n += 1
+    return yol
+
+
+def _atlanan(arsiv_adi):
+    """home/ koklu bir arsiv adinin yedeklenmemesi gerekip gerekmedigi."""
+    try:
+        goreceli = PurePosixPath(arsiv_adi).relative_to("home")
+    except ValueError:
+        return True
+    metin = goreceli.as_posix()
+    return (metin in ATLANAN or any(metin.startswith(x + "/") for x in ATLANAN)
+            or "__pycache__" in goreceli.parts)
+
+
+def _tar_bilgisi(bilgi):
+    # Arsivler karsi tarafin kullanici/kimligini degistirmeden tasinsin.
+    bilgi.uid = bilgi.gid = 0
+    bilgi.uname = bilgi.gname = ""
+    bilgi.mode &= 0o777
+    return bilgi
+
+
+def _arsiv_ekle(arsiv, dizin, arsiv_dizin):
+    """Ozel dosyaları atlayarak ve takip etmeden düzenli bir agac yazar."""
+    with os.scandir(dizin) as girdiler:
+        sirali = sorted(girdiler, key=lambda x: x.name)
+    for girdi in sirali:
+        ad = arsiv_dizin + "/" + girdi.name
+        if _atlanan(ad):
+            continue
+        yol = Path(girdi.path)
+        if girdi.is_symlink():
+            arsiv.add(yol, arcname=ad, recursive=False, filter=_tar_bilgisi)
+        elif girdi.is_dir(follow_symlinks=False):
+            arsiv.add(yol, arcname=ad, recursive=False, filter=_tar_bilgisi)
+            _arsiv_ekle(arsiv, yol, ad)
+        elif girdi.is_file(follow_symlinks=False):
+            arsiv.add(yol, arcname=ad, recursive=False, filter=_tar_bilgisi)
+        # Soket, aygit ve FIFO gibi ozel dosyalari yedekleme.
+
+
+def yedekle(args):
+    kaynak = Path(args.kaynak).expanduser().resolve()
+    if not kaynak.is_dir():
+        raise ValueError("Kaynak bir dizin değil: %s" % kaynak)
+    hedef = Path(args.hedef).expanduser()
+    hedef.mkdir(parents=True, exist_ok=True)
+    hedef = hedef.resolve()
+    try:
+        hedef.relative_to(kaynak)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Yedek dizini kaynak dizinin icinde olamaz; diske veya baska bir konuma secin.")
+
+    yol = _arsiv_yolu(hedef, args.gzip)
+    gecici = tempfile.NamedTemporaryFile(prefix=".ramos-yedek-", dir=hedef, delete=False)
+    gecici_yol = Path(gecici.name)
+    gecici.close()
+    try:
+        with tarfile.open(gecici_yol, "w:gz" if args.gzip else "w", format=tarfile.PAX_FORMAT) as arsiv:
+            arsiv.add(kaynak, arcname="home", recursive=False, filter=_tar_bilgisi)
+            _arsiv_ekle(arsiv, kaynak, "home")
+        os.replace(gecici_yol, yol)
+    except BaseException:
+        gecici_yol.unlink(missing_ok=True)
+        raise
+
+    ozet = Path(str(yol) + ".sha256")
+    ozet_yazici = tempfile.NamedTemporaryFile(prefix=".ramos-sha256-", dir=hedef, mode="w", delete=False)
+    with ozet_yazici as f:
+        f.write("%s  %s\n" % (_sha256(yol), yol.name))
+    os.replace(ozet_yazici.name, ozet)
+    print(yol)
+    print(ozet)
+    return 0
+
+
+def _arsiv_adi_denetle(ad):
+    # Tar ureticileri dizin adinin sonundaki / karakterini degistirebilir.
+    ad = ad.rstrip("/")
+    if not ad or ad.startswith("/") or any(x in ("", ".", "..") for x in ad.split("/")):
+        raise ValueError("Arsivde gecersiz yol: %s" % ad)
+    if ad != "home" and not ad.startswith("home/"):
+        raise ValueError("Arsiv home/ disinda bir yol iceriyor: %s" % ad)
+    return ad
+
+
+def _arsivleri_denetle(arsiv):
+    """Cikartmadan once yol, baglanti ve cakisma kontrollerini yap."""
+    üyeler = {}
+    sembolik = set()
+    for uye in arsiv.getmembers():
+        ad = _arsiv_adi_denetle(uye.name)
+        if ad in üyeler:
+            raise ValueError("Arsivde aynı yol birden fazla: %s" % ad)
+        if not (uye.isdir() or uye.isreg() or uye.issym()):
+            raise ValueError("Arsivde desteklenmeyen ozel dosya: %s" % ad)
+        if ad == "home" and not uye.isdir():
+            raise ValueError("Arsiv home koku bir dizin değil")
+        if uye.issym():
+            hedef = uye.linkname
+            if not hedef or hedef.startswith("/"):
+                raise ValueError("Güvenli olmayan sembolik baglanti: %s" % ad)
+            birlesik = posixpath.normpath(posixpath.join(posixpath.dirname(ad), hedef))
+            if birlesik == ".." or birlesik.startswith("../") or not (birlesik == "home" or birlesik.startswith("home/")):
+                raise ValueError("Sembolik baglanti arsiv disina cikiyor: %s" % ad)
+            sembolik.add(ad)
+        üyeler[ad] = uye
+
+    # Bir sembolik baglantinin uzerinden baska bir dosya cikartilmasin.
+    for ad in üyeler:
+        parca = ad.split("/")
+        for i in range(1, len(parca)):
+            ust = "/".join(parca[:i])
+            if ust in sembolik or (ust in üyeler and not üyeler[ust].isdir() and ust != "home"):
+                raise ValueError("Arsivde guvensiz ust dizin: %s" % ust)
+    return üyeler
+
+
+def _hedef_yolu(kok, ad):
+    goreceli = PurePosixPath(ad).relative_to("home")
+    return kok.joinpath(*goreceli.parts)
+
+
+def _var_mi(yol):
+    try:
+        yol.lstat()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _kontrol_et(kok, yol):
+    """Hedef agacinda daha once olusturulmus bir sembolik baglanti izleme."""
+    goreceli = yol.relative_to(kok)
+    suanki = kok
+    for parca in goreceli.parts:
+        suanki = suanki / parca
+        if _var_mi(suanki) and stat.S_ISLNK(suanki.lstat().st_mode):
+            raise ValueError("Hedef agacinda sembolik baglanti var: %s" % suanki)
+
+
+def _hedefleri_onceden_kontrol_et(kok, üyeler):
+    for ad, uye in üyeler.items():
+        if ad == "home":
+            continue
+        yol = _hedef_yolu(kok, ad)
+        _kontrol_et(kok, yol)
+        var = _var_mi(yol)
+        if uye.issym():
+            if var:
+                raise ValueError("Sembolik baglanti hedefi zaten var: %s" % yol)
+        elif uye.isdir():
+            if var and not stat.S_ISDIR(yol.lstat().st_mode):
+                raise ValueError("Dizin hedefi dosya veya baglanti: %s" % yol)
+        elif var and not stat.S_ISREG(yol.lstat().st_mode):
+            raise ValueError("Dosya hedefi dizin veya ozel dosya: %s" % yol)
+
+
+def _zaman_ayarla(yol, uye):
+    try:
+        os.chmod(yol, uye.mode & 0o777, follow_symlinks=False)
+    except (NotImplementedError, OSError):
+        pass
+    try:
+        os.utime(yol, (uye.mtime, uye.mtime), follow_symlinks=False)
+    except (NotImplementedError, OSError):
+        pass
+
+
+def geri_yukle(args):
+    arsiv_yolu = Path(args.arsiv).expanduser().resolve()
+    if not arsiv_yolu.is_file():
+        raise ValueError("Arsiv dosyasi bulunamadi: %s" % arsiv_yolu)
+    ozet = Path(str(arsiv_yolu) + ".sha256")
+    if ozet.exists():
+        alanlar = ozet.read_text(encoding="utf-8").split()
+        if not alanlar:
+            raise ValueError("SHA-256 dosyasi bos")
+        beklenen = alanlar[0].lower()
+        if len(beklenen) != 64 or any(c not in "0123456789abcdef" for c in beklenen):
+            raise ValueError("SHA-256 dosyasi gecersiz")
+        if _sha256(arsiv_yolu) != beklenen:
+            raise ValueError("SHA-256 dogrulamasi basarisiz; arsiv degistirilmis olabilir")
+    else:
+        print("Uyarı: SHA-256 dosyasi yok; arsiv dogrulanamadi.", file=sys.stderr)
+
+    hedef_arg = Path(args.hedef).expanduser()
+    if hedef_arg.is_symlink():
+        raise ValueError("Hedef dizin sembolik baglanti olamaz")
+    hedef_arg.mkdir(parents=True, exist_ok=True)
+    hedef = hedef_arg.resolve()
+    if hedef == Path(hedef.anchor):
+        raise ValueError("Kok dizine geri yukleme yapilamaz")
+
+    with tarfile.open(arsiv_yolu, "r:*") as arsiv:
+        üyeler = _arsivleri_denetle(arsiv)
+        _hedefleri_onceden_kontrol_et(hedef, üyeler)
+        # Dizini once olustur; dosya ve baglantilari sonra isle.
+        for ad, uye in sorted(üyeler.items(), key=lambda x: (x[0].count("/"), x[0])):
+            if ad == "home" or not uye.isdir():
+                continue
+            yol = _hedef_yolu(hedef, ad)
+            yol.mkdir(parents=True, exist_ok=True)
+            _kontrol_et(hedef, yol)
+        for ad, uye in üyeler.items():
+            if ad == "home" or not uye.issym():
+                continue
+            yol = _hedef_yolu(hedef, ad)
+            yol.parent.mkdir(parents=True, exist_ok=True)
+            _kontrol_et(hedef, yol)
+            os.symlink(uye.linkname, yol)
+        for ad, uye in üyeler.items():
+            if ad == "home" or not uye.isreg():
+                continue
+            yol = _hedef_yolu(hedef, ad)
+            yol.parent.mkdir(parents=True, exist_ok=True)
+            _kontrol_et(hedef, yol)
+            kaynaktan = arsiv.extractfile(uye)
+            if kaynaktan is None:
+                raise ValueError("Dosya okunamadi: %s" % ad)
+            with kaynaktan, open(yol, "wb") as hedef_dosya:
+                while True:
+                    blok = kaynaktan.read(1024 * 1024)
+                    if not blok:
+                        break
+                    hedef_dosya.write(blok)
+            _zaman_ayarla(yol, uye)
+        for ad, uye in sorted(üyeler.items(), key=lambda x: x[0].count("/"), reverse=True):
+            if ad != "home" and uye.isdir():
+                _zaman_ayarla(_hedef_yolu(hedef, ad), uye)
+    print(hedef)
+    return 0
+
+
+def _os_surumu():
+    try:
+        for satir in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+            if satir.startswith("PRETTY_NAME="):
+                return satir.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return platform.system()
+
+
+def _sistem_bilgisi():
+    bellek = {}
+    try:
+        for satir in Path("/proc/meminfo").read_text().splitlines():
+            ad, deger = satir.split(":", 1)
+            if ad in ("MemTotal", "MemAvailable"):
+                bellek[ad] = int(deger.split()[0]) / 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        kullanim = os.statvfs(str(Path.home()))
+        disk = {"free_gib": kullanim.f_bavail * kullanim.f_frsize / 1024**3,
+                "total_gib": kullanim.f_blocks * kullanim.f_frsize / 1024**3}
+    except OSError:
+        disk = {}
+    acilis = None
+    try:
+        for satir in Path("/proc/stat").read_text().splitlines():
+            if satir.startswith("btime "):
+                acilis = int(satir.split()[1])
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    basarisiz = []
+    try:
+        r = subprocess.run(["systemctl", "--failed", "--no-legend", "--no-pager"],
+                           capture_output=True, text=True, timeout=5)
+        basarisiz = [x.split()[0] for x in r.stdout.splitlines() if x.strip()]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return {"version": _os_surumu(), "kernel": platform.release(),
+            "architecture": platform.machine(), "boot_epoch": acilis,
+            "memory_mib": bellek, "disk_gib": disk, "failed_units": basarisiz}
+
+
+def tani(args):
+    bilgi = _sistem_bilgisi()
+    if args.json:
+        print(json.dumps(bilgi, ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        print("RamOS tanılama")
+        print("Sürüm: %s" % bilgi["version"])
+        print("Çekirdek: %s (%s)" % (bilgi["kernel"], bilgi["architecture"]))
+        if bilgi["boot_epoch"]:
+            print("Açılış: %s" % datetime.datetime.fromtimestamp(bilgi["boot_epoch"]).isoformat(sep=" "))
+        if bilgi["memory_mib"]:
+            print("RAM: %.0f MiB toplam, %.0f MiB kullanılabilir" %
+                  (bilgi["memory_mib"].get("MemTotal", 0), bilgi["memory_mib"].get("MemAvailable", 0)))
+        if bilgi["disk_gib"]:
+            print("Disk: %.1f GiB boş / %.1f GiB toplam" %
+                  (bilgi["disk_gib"]["free_gib"], bilgi["disk_gib"]["total_gib"]))
+        print("Başarısız birimler: %s" % (", ".join(bilgi["failed_units"]) or "yok"))
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="ramos-arac", description=__doc__)
+    alt = p.add_subparsers(dest="komut", required=True)
+    y = alt.add_parser("yedekle", help="kullanici dizinini tar arsivine al")
+    y.add_argument("hedef", help="yedeğin yazılacağı dizin")
+    y.add_argument("--kaynak", default=str(Path.home()), help="yedeklenecek dizin (varsayılan: ev dizini)")
+    y.add_argument("--gzip", action="store_true", help="arsivi gzip ile sıkıştır")
+    y.set_defaults(islev=yedekle)
+    g = alt.add_parser("geri-yukle", help="yedek arsivini geri yukle")
+    g.add_argument("arsiv", help=".tar veya .tar.gz arsivi")
+    g.add_argument("hedef", nargs="?", default=str(Path.home()), help="hedef ev dizini (varsayılan: ~)")
+    g.set_defaults(islev=geri_yukle)
+    t = alt.add_parser("tani", help="sistem ve acilis bilgilerini goster")
+    t.add_argument("--json", action="store_true", help="makine tarafından okunabilir JSON ciktilari")
+    t.set_defaults(islev=tani)
+    args = p.parse_args(argv)
+    try:
+        return args.islev(args)
+    except (OSError, ValueError, tarfile.TarError) as hata:
+        print("ramos-arac: %s" % hata, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
