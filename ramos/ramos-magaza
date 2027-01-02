@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 # RamOS Magaza: dogrulanmis Flathub uygulamalarini tek dokunusla kurar.
 import os, shutil, subprocess, sys, threading
+sys.path.insert(0, "/usr/local/lib/ramos")
+from ramos_i18n import _, kod
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
-sys.path.insert(0, "/usr/local/lib/ramos")
-from ramos_i18n import _, kod
 
 KAT = {"İnternet": "internet", "Ofis": "ofis", "Tasarım ve Video": "tasarim", "Oyun ve Emülatör": "oyun",
        "Geliştirme": "gelistirme", "Araçlar": "araclar", "Tümü": "hepsi", "Kurulu": "kurulu"}

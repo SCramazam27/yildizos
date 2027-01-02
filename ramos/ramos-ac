@@ -1,0 +1,8 @@
+#!/bin/sh
+# Acik bekleyen kabuga komut gonderir (aninda); kabuk yoksa baslatir.
+f="${XDG_RUNTIME_DIR:-/tmp}/ramos-kabuk.fifo"
+if [ -p "$f" ] && pgrep -u "$(id -u)" -f 'bin/ramos-kabuk' >/dev/null; then
+  echo "$1" > "$f"
+else
+  exec setsid -f ramos-kabuk "$1"
+fi

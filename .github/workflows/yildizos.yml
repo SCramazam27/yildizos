@@ -1,4 +1,4 @@
-# RamOS 8.1 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
+# RamOS 9.0 ISO üretimi (Debian 13 + Xfce). GitHub'da .github/workflows/yildizos.yml olarak kaydet.
 name: RamOS ISO
 on:
   workflow_dispatch:
@@ -86,6 +86,7 @@ jobs:
           fonts-droid-fallback
           brightnessctl
           libnotify-bin
+          xfdashboard
           wine
           wine64
           arc-theme
@@ -223,13 +224,16 @@ jobs:
                 <property name="size" type="uint" value="48"/>
                 <property name="icon-size" type="uint" value="24"/>
                 <property name="plugin-ids" type="array">
-                  <value type="int" value="8"/><value type="int" value="1"/><value type="int" value="9"/><value type="int" value="2"/>
+                  <value type="int" value="13"/><value type="int" value="8"/><value type="int" value="1"/><value type="int" value="9"/><value type="int" value="2"/>
                   <value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="11"/><value type="int" value="10"/>
                   <value type="int" value="6"/><value type="int" value="7"/>
                 </property>
               </property>
             </property>
             <property name="plugins" type="empty">
+              <property name="plugin-13" type="string" value="launcher">
+                <property name="items" type="array"><value type="string" value="widget.desktop"/></property>
+              </property>
               <property name="plugin-8" type="string" value="separator">
                 <property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/>
               </property>
@@ -264,7 +268,9 @@ jobs:
             </property>
           </channel>
           XML
-          mkdir -p $X/xfce4/panel/launcher-9 $X/xfce4/panel/launcher-11 $X/xfce4/panel/launcher-1
+          mkdir -p $X/xfce4/panel/launcher-9 $X/xfce4/panel/launcher-11 $X/xfce4/panel/launcher-1 $X/xfce4/panel/launcher-13
+          printf '[Desktop Entry]\nType=Application\nName=Widgets\nIcon=x-office-calendar\nExec=ramos-ac widget\n' > $X/xfce4/panel/launcher-13/widget.desktop
+          printf '[Desktop Entry]\nType=Application\nName=RamOS kabuk\nExec=sh -c "sleep 2; exec ramos-kabuk"\n' > $X/autostart/ramos-kabuk.desktop
           printf '[Desktop Entry]\nType=Application\nName=Start\nIcon=/usr/share/ramos/start.svg\nExec=ramos-baslat\n' > $X/xfce4/panel/launcher-1/baslat.desktop
           printf '[Desktop Entry]\nType=Application\nName=Hizli Ayarlar\nIcon=preferences-system-symbolic\nExec=ramos-hizli\n' > $X/xfce4/panel/launcher-11/hizli.desktop
           printf '[Desktop Entry]\nType=Application\nName=Ara\nIcon=system-search\nExec=ramos-baslat\n' > $X/xfce4/panel/launcher-9/ara.desktop
@@ -338,9 +344,10 @@ jobs:
             case "$1" in
               tema) ramos-tema $v ;;
               ikon)
-                [ -n "$v" ] || v=$(pick "İkon rengi" purple Mor orange Turuncu green Yeşil standard Mavi teal Turkuaz tela "Yuvarlak (Tela)") || return 0
+                [ -n "$v" ] || v=$(pick "İkon rengi" purple Mor orange Turuncu green Yeşil standard Mavi teal Turkuaz tela "Yuvarlak (Tela)" Colloid "Colloid" Qogir "Qogir") || return 0
                 n=Fluent; [ "$v" = standard ] || n="$n-$v"
                 [ "$v" = tela ] && n=Tela-circle
+                case "$v" in Colloid|Qogir) n=$v ;; esac
                 xfconf-query -c xsettings -p /Net/IconThemeName -s "$n-dark" ;;
               duvar)
                 [ -n "$v" ] || v=$(zenity --file-selection --title="Duvar kâğıdı seç") || return 0
@@ -458,9 +465,9 @@ jobs:
           #!/bin/sh
           # Secilen klasoru yalnizca bu bilgisayara acik yerel sunucuda calistirir
           d=$(zenity --file-selection --directory --title="Oyun klasörünü seç") || exit 0
-          xfce4-terminal --title="Oyun sunucusu (kapatınca durur)" -x python3 -m http.server 8000 --bind 128.1.0.1 --directory "$d" &
+          xfce4-terminal --title="Oyun sunucusu (kapatınca durur)" -x python3 -m http.server 8000 --bind 129.0.0.1 --directory "$d" &
           sleep 2
-          firefox-esr http://128.1.0.1:8000/
+          firefox-esr http://129.0.0.1:8000/
           SH
           cat > config/includes.chroot/usr/local/bin/ramos-hosgeldin <<'SH'
           #!/bin/sh
@@ -512,7 +519,7 @@ jobs:
           chmod +x config/includes.chroot/usr/local/bin/ramos-guvenlik
 
           # --- Magaza, Hizli Ayarlar, AppImage ---
-          install -m755 "$GITHUB_WORKSPACE"/ramos/ramos-magaza "$GITHUB_WORKSPACE"/ramos/ramos-hizli "$GITHUB_WORKSPACE"/ramos/ramos-appimage "$GITHUB_WORKSPACE"/ramos/ramos-baslat "$GITHUB_WORKSPACE"/ramos/ramos-dil config/includes.chroot/usr/local/bin/
+          install -m755 "$GITHUB_WORKSPACE"/ramos/ramos-magaza "$GITHUB_WORKSPACE"/ramos/ramos-hizli "$GITHUB_WORKSPACE"/ramos/ramos-appimage "$GITHUB_WORKSPACE"/ramos/ramos-baslat "$GITHUB_WORKSPACE"/ramos/ramos-dil "$GITHUB_WORKSPACE"/ramos/ramos-kabuk "$GITHUB_WORKSPACE"/ramos/ramos-ac config/includes.chroot/usr/local/bin/
           install -D -m644 "$GITHUB_WORKSPACE"/ramos/ramos_i18n.py config/includes.chroot/usr/local/lib/ramos/ramos_i18n.py
           A=config/includes.chroot/usr/share/applications
           PYTHONDONTWRITEBYTECODE=1 python3 - "$GITHUB_WORKSPACE/ramos" "$A" <<'PY'
@@ -601,7 +608,7 @@ jobs:
           cp /usr/share/ramos/logo.png $B/debian-logo.png
           cp /usr/share/ramos/logo.png $B/welcome.png
           cp /usr/share/ramos/logo.png $B/slide1.png
-          sed -i 's/^componentName: .*/componentName:   ramos/; s/\(productName: *\).*/\1RamOS/; s/\(shortProductName: *\).*/\1RamOS/; s/\( version: *\).*/\18.1/; s/\(shortVersion: *\).*/\18.1/; s/\(versionedName: *\).*/\1RamOS 8.1/; s/\(shortVersionedName: *\).*/\1RamOS 8.1/; s/\(bootloaderEntryName: *\).*/\1RamOS/; s#\(Url: *\)http.*#\1https://github.com/SCramazam27/yildizos#' $B/branding.desc
+          sed -i 's/^componentName: .*/componentName:   ramos/; s/\(productName: *\).*/\1RamOS/; s/\(shortProductName: *\).*/\1RamOS/; s/\( version: *\).*/\19.0/; s/\(shortVersion: *\).*/\19.0/; s/\(versionedName: *\).*/\1RamOS 9.0/; s/\(shortVersionedName: *\).*/\1RamOS 9.0/; s/\(bootloaderEntryName: *\).*/\1RamOS/; s#\(Url: *\)http.*#\1https://github.com/SCramazam27/yildizos#' $B/branding.desc
           sed -i 's/Debian/RamOS/g; s#Welcome to RamOS GNU/Linux\.#RamOS kuruluyor.#; s#The rest of the installation is automated and should complete in a few minutes\.#Gerisi kendiliğinden yapılır, birkaç dakika sürer.#' $B/show.qml
           rm -f /etc/xdg/autostart/calamares-desktop-icon.desktop /usr/share/applications/calamares-install-debian.desktop
           # Windows'tan tanidik adlar
@@ -623,9 +630,13 @@ jobs:
                       if o.get("name") == k:
                           d.remove(o)
                   E.SubElement(d, "property", name=k, type="string", value=v)
-          put("commands", {"<Primary>Escape": "ramos-baslat", "<Super>e": "thunar", "<Super>i": "xfce4-settings-manager", "<Super>a": "ramos-hizli",
+          put("commands", {"<Primary>Escape": "ramos-baslat", "<Super>e": "thunar", "<Super>i": "xfce4-settings-manager", "<Super>a": "ramos-hizli", "<Super>w": "ramos-ac widget", "<Super>Tab": "xfdashboard",
               "<Super>l": "xfce4-screensaver-command --lock", "<Primary><Shift>Escape": "xfce4-taskmanager"})
           put("xfwm4", {"<Super>d": "show_desktop_key", "<Super>Left": "tile_left_key", "<Super>Right": "tile_right_key", "<Super>Up": "maximize_window_key", "<Super>Down": "hide_window_key"})
+          # Super+Tab Gorev Gorunumu'ne ait
+          for o in r.findall("property[@name='xfwm4']//property[@name='<Super>Tab']/.."):
+              for c in o.findall("property[@name='<Super>Tab']"):
+                  o.remove(c)
           t.write(p, xml_declaration=True, encoding="UTF-8")
           PY
           # RAM: bosta duran hizmetler acilmasin (gerektiginde kendiliginden baslar)
@@ -711,7 +722,7 @@ jobs:
           # Daha hizli acilis: canli sistemde gereksiz isler
           systemctl mask NetworkManager-wait-online.service man-db.timer e2scrub_all.timer e2scrub_reap.service
           plymouth-set-default-theme ramos
-          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RamOS 8.1"/' /usr/lib/os-release
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RamOS 9.0"/' /usr/lib/os-release
           HOOK
 
           chmod +x config/hooks/normal/9000-ramos.hook.chroot config/includes.chroot/usr/local/bin/ramos-tema
@@ -735,21 +746,33 @@ jobs:
           ls $I/themes $I/icons
           test -d $I/themes/Fluent-round-teal-Dark/xfwm4
 
+      - name: Colloid ve Qogir ikonları (GPL-3.0)
+        run: |
+          I=/build/config/includes.chroot/usr/share/icons
+          git clone -q https://github.com/vinceliuice/Colloid-icon-theme /tmp/colloid
+          git -C /tmp/colloid checkout -q ceac6608ecd0e40025cbc2ebbd32bf0e0f4ebc6a
+          git clone -q https://github.com/vinceliuice/Qogir-icon-theme /tmp/qogir
+          git -C /tmp/qogir checkout -q c633057ba0d27a504b3255144071c9691ed0264a
+          bash /tmp/colloid/install.sh -d $I
+          bash /tmp/qogir/install.sh -d $I
+          du -sh $I/Colloid* $I/Qogir*
+          test -f $I/Colloid-dark/index.theme && test -f $I/Qogir-dark/index.theme
+
       - name: ISO üret
         run: |
           cd /build
           export MKSQUASHFS_OPTIONS="-b 1M"
           lb build
           ls -l binary/live/ . || true
-          mv ./*.iso ramos-8.1.iso
-          sha256sum ramos-8.1.iso > ramos-8.1.iso.sha256
+          mv ./*.iso ramos-9.0.iso
+          sha256sum ramos-9.0.iso > ramos-9.0.iso.sha256
 
       - name: ISO'yu yükle
         uses: actions/upload-artifact@v4
         with:
           name: ramos-iso
           path: |
-            /build/ramos-8.1.iso
-            /build/ramos-8.1.iso.sha256
+            /build/ramos-9.0.iso
+            /build/ramos-9.0.iso.sha256
           compression-level: 0
           retention-days: 3
