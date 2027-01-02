@@ -348,7 +348,8 @@ jobs:
                 n=Fluent; [ "$v" = standard ] || n="$n-$v"
                 [ "$v" = tela ] && n=Tela-circle
                 case "$v" in Colloid|Qogir) n=$v ;; esac
-                xfconf-query -c xsettings -p /Net/IconThemeName -s "$n-dark" ;;
+                s=dark; case "$n" in Colloid|Qogir) s=Dark ;; esac
+                xfconf-query -c xsettings -p /Net/IconThemeName -s "$n-$s" ;;
               duvar)
                 [ -n "$v" ] || v=$(zenity --file-selection --title="Duvar kâğıdı seç") || return 0
                 for p in $(xfconf-query -c xfce4-desktop -l | grep last-image); do
@@ -755,8 +756,9 @@ jobs:
           git -C /tmp/qogir checkout -q c633057ba0d27a504b3255144071c9691ed0264a
           bash /tmp/colloid/install.sh -d $I
           bash /tmp/qogir/install.sh -d $I
+          rm -rf $I/Qogir-Manjaro* $I/Qogir-Ubuntu*
           du -sh $I/Colloid* $I/Qogir*
-          test -f $I/Colloid-dark/index.theme && test -f $I/Qogir-dark/index.theme
+          test -f $I/Colloid-Dark/index.theme && test -f $I/Qogir-Dark/index.theme
 
       - name: ISO üret
         run: |
