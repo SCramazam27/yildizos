@@ -1,0 +1,305 @@
+seri kabuk: True
+
+######## CANLI
+
+$ uname -r
+[?2004l
+6.12.124+deb13-amd64
+
+
+$ systemd-analyze
+[?2004hroot@localhost:/# [?2004l
+Startup finished in 2.928s (kernel) + 4.652s (userspace) = 7.580s 
+graphical.target reached after 4.651s in userspace.
+
+
+$ systemd-analyze blame | head -20
+
+[?2004hroot@localhost:/# [?2004l
+1.673s live-config.service
+ 866ms dev-sr0.device
+ 561ms dev-loop0.device
+ 556ms ufw.service
+ 453ms user@1000.service
+ 338ms accounts-daemon.service
+ 326ms NetworkManager.service
+ 325ms udisks2.service
+ 313ms upower.service
+ 233ms lightdm.service
+ 231ms plymouth-quit-wait.service
+ 208ms systemd-udev-trigger.service
+ 180ms systemd-logind.service
+ 153ms polkit.service
+ 148ms colord.service
+ 131ms systemd-journald.service
+ 123ms systemd-modules-load.service
+ 117ms dbus.service
+ 111ms systemd-udevd.service
+ 109ms systemd-tmpfiles-setup-dev-early.service
+
+
+$ systemd-analyze critical-chain
+[?2004hroot@localhost:/# [?2004l
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @4.651s
+└─multi-user.target @4.651s
+  └─getty.target @4.651s
+    └─getty@tty1.service @4.651s
+      └─plymouth-quit-wait.service @4.416s +231ms
+        └─systemd-user-sessions.service @4.389s +23ms
+          └─network.target @4.383s
+            └─NetworkManager.service @4.055s +326ms
+              └─dbus.service @3.928s +117ms
+                └─basic.target @3.902s
+                  └─live-config.service @2.229s +1.673s
+                    └─systemd-tmpfiles-setup.service @2.155s +67ms
+                      └─local-fs.target @2.140s
+                        └─tmp.mount @2.116s +23ms
+                          └─swap.target @1.668s
+                            └─dev-zram0.swap @1.601s +66ms
+                              └─systemd-zram-setup@zram0.service @1.531s +68ms
+                                └─dev-zram0.device @1.527s
+
+
+$ free -m
+[?2004hroot@localhost:/# [?2004l
+               total        used        free      shared  buff/cache   available
+Mem:            3921         738        2294          37        1140        3183
+Swap:           1960           0        1960
+
+
+$ ps -eo rss,comm,args --sort=-rss | head -30 | cut -c1-150
+
+[?2004hroot@localhost:/# [?2004l
+  RSS COMMAND         COMMAND
+136836 xfwm4          xfwm4
+117988 Xorg           /usr/lib/xorg/Xorg :0 -seat seat0 -auth /var/run/lightdm/root/:0 -nolisten tcp vt7 -novtswitch
+81228 xfce4-session   xfce4-session
+62452 xfdesktop       xfdesktop
+54528 nm-applet       nm-applet
+51516 ramos-kabuk     /usr/bin/python3 /usr/local/bin/ramos-kabuk
+46104 xfce4-panel     xfce4-panel
+45896 wrapper-2.0     /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libdocklike.so 2 14680077 dockli
+44748 xfce4-notifyd   /usr/lib/x86_64-linux-gnu/xfce4/notifyd/xfce4-notifyd
+44596 wrapper-2.0     /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libpulseaudio-plugin.so 5 146800
+41916 wrapper-2.0     /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libnotification-plugin.so 10 146
+29524 tumblerd        /usr/lib/x86_64-linux-gnu/tumbler-1/tumblerd
+28396 xfsettingsd     xfsettingsd
+26608 wrapper-2.0     /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 4 14680078 systray
+26444 xfce4-screensav xfce4-screensaver
+26012 Thunar          Thunar --daemon
+20448 NetworkManager  /usr/sbin/NetworkManager --no-daemon
+18148 xfce4-power-man xfce4-power-manager
+16852 polkit-mate-aut /usr/libexec/polkit-mate-authentication-agent-1
+16452 wireplumber     /usr/bin/wireplumber
+14800 systemd         /sbin/init noroot splash
+14652 colord          /usr/libexec/colord
+14340 udisksd         /usr/libexec/udisks2/udisksd
+12792 systemd         /usr/lib/systemd/systemd --user
+12040 systemd-journal /usr/lib/systemd/systemd-journald
+11860 gvfs-udisks2-vo /usr/libexec/gvfs-udisks2-volume-monitor
+11288 pipewire        /usr/bin/pipewire
+11268 systemd-udevd   /usr/lib/systemd/systemd-udevd
+10692 upowerd         /usr/libexec/upowerd
+
+
+$ systemctl list-units --type=service --state=running --no-legend | cut -c1-90
+[?2004hroot@localhost:/# [?2004l
+  accounts-daemon.service  loaded active running Accounts Service
+  colord.service           loaded active running Manage, Install and Generate Color Profil
+  cron.service             loaded active running Regular background program processing dae
+  dbus.service             loaded active running D-Bus System Message Bus
+  debug-shell.service      loaded active running Early root shell on /dev/ttyS0 FOR DEBUGG
+  earlyoom.service         loaded active running Early OOM Daemon
+  getty@tty1.service       loaded active running Getty on tty1
+  lightdm.service          loaded active running Light Display Manager
+  NetworkManager.service   loaded active running Network Manager
+  polkit.service           loaded active running Authorization Manager
+  rtkit-daemon.service     loaded active running RealtimeKit Scheduling Policy Service
+  systemd-journald.service loaded active running Journal Service
+  systemd-logind.service   loaded active running User Login Management
+  systemd-udevd.service    loaded active running Rule-based Manager for Device Events and 
+  udisks2.service          loaded active running Disk Manager
+  upower.service           loaded active running Daemon for power management
+  user@1000.service        loaded active running User Manager for UID 1000
+  wpa_supplicant.service   loaded active running WPA supplicant
+
+
+$ systemctl --failed --no-legend
+[?2004hroot@localhost:/# [?2004l
+
+[?2004l
+
+(process:1524): thunar-[1;33mWARNING[0m **: [34m14:03:42.224[0m: thunar: Failed to initialize Xfconf: Cannot autolaunch D-Bus without X11 $DISPLAY
+
+(thunar:1524): Gtk-[1;33mWARNING[0m **: [34m14:03:42.233[0m: cannot open display: 
+
+kabuk: 
+[?2004hroot@localhost:/# [?2004l
+  RSS COMMAND
+79300 /usr/bin/python3 /usr/local/bin/ramos-kabuk
+1229 /usr/bin/python3 /usr/local/bin/ramos-kabuk
+
+arama kutusu True
+hesap makinesi kur True
+[?2004l
+Filesystem      Size  Used Avail Use% Mounted on
+overlay         3.3G  1.8G  1.6G  54% /
+(polkit-mate-authentication-agent-1:1241): GLib-CRITICAL **: 14:00:45.072: g_variant_new_string: assertion 'string != NULL' failed
+
+(polkit-mate-authentication-agent-1:1241): polkit-mate-1-WARNING **: 14:00:45.073: Failed to register client: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gnome.SessionManager was not provided by any .service files
+
+de [?2004hroot@localhost:/# [?2004l
+
+[?2004l
+
+ar 
+[?2004hroot@localhost:/# [?2004l
+
+[?2004l
+
+ja [?2004hroot@localhost:/# [?2004l
+
+[?2004l
+
+tr [?2004hroot@localhost:/# [?2004l
+
+[?2004l
+
+locale: [?2004hroot@localhost:/# [?2004l
+C
+C.utf8
+POSIX
+ar_SA.utf8
+az_AZ
+az_AZ.utf8
+de_DE.utf8
+en_GB.utf8
+en_US.utf8
+es_ES.utf8
+fa_IR
+fa_IR.utf8
+fr_FR.utf8
+id_ID.utf8
+it_IT.utf8
+ja_JP.utf8
+ko_KR.utf8
+nl_NL.utf8
+pl_PL.utf8
+pt_BR.utf8
+ru_RU.utf8
+tr_TR.utf8
+uk_UA.utf8
+zh_CN.utf8
+
+magazadan kurulanlar: 
+[?2004hroot@localhost:/# [?2004l
+[1mUygulama Kimliği[22m
+org.gnome.Calculator
+
+
+[?2004hroot@localhost:/# [?2004l
+
+
+######## WIFI (sanal radyo: mac80211_hwsim)
+
+[?2004hroot@localhost:/# [?2004l
+[32mens3[0m:[32methernet[0m:[32mconnected[0m
+[32;2mlo[0m:[32;2mloopback[0m:[32;2mconnected (externally)[0m
+[31mwlan0[0m:[31mwifi[0m:[31mdisconnected[0m
+[31mwlan1[0m:[31mwifi[0m:[31mdisconnected[0m
+[31mp2p-dev-wlan0[0m:[31mwifi-p2p[0m:[31mdisconnected[0m
+[31mp2p-dev-wlan1[0m:[31mwifi-p2p[0m:[31mdisconnected[0m
+[2mhwsim0[0m:[2munknown[0m:[2munmanaged[0m
+
+[?2004hroot@localhost:/# [?2004l
+Rule added
+Rule added (v6)
+[2KDevice 'wlan1' successfully activated with '6b8b8e18-fc51-480f-976a-df569e5996cb'.
+Hint: "nmcli dev wifi show-password" shows the Wi-Fi name and password.
+
+[?2004hroot@localhost:/# [?2004l
+SSID     SECURITY   SIGNAL 
+[32mramtest[0m  [32mWPA2 WPA3[0m  [32m100[0m    
+
+[?2004l
+[32mwlan1[0m:[32mconnected[0m:[32mHotspot[0m
+[32mens3[0m:[32mconnected[0m:[32mKablolu ba?lant? 1[0m
+[32mwlan0[0m:[32mconnected[0m:[32mramtest[0m
+[32;2mlo[0m:[32;2mconnected (externally)[0m:[32;2mlo[0m
+[31mp2p-dev-wlan0[0m:[31mdisconnected[0m:[31m[0m
+[31mp2p-dev-wlan1[0m:[31mdisconnected[0m:[31m[0m
+[2mhwsim0[0m:[2munmanaged[0m:[2m[0m
+Connected to 42:13:2c:a2:e3:35 (on wlan0)
+	SSID: ramtest
+	freq: 2437.0
+	RX: 79864 bytes (661 packets)
+	TX: 3005 bytes (25 packets)
+	signal: -30 dBm
+	rx bitrate: 11.0 MBit/s
+	tx bitrate: 13.0 MBit/s MCS 8
+	bss flags: short-slot-time
+	dtim period: 2
+	beacon int: 100
+[36mwlan0            [0m[32mUP             [0m[35m10.42.0.144[0m/24 
+
+[?2004hroot@localhost:/# [?2004l
+[32mHotspot[0m
+[32mKablolu ba?lant? 1[0m
+[32mramtest[0m
+[32;2mlo[0m
+
+
+######## KURULUM
+ileri1 True
+ileri2 True
+ileri3 True
+diski sil True
+ileri4 True
+ileri5 True
+kur True
+kurulum suresi (sn): 201 True
+[?2004l
+2027-01-02 - 14:18:50 [6]: virtual Calamares::JobResult InitramfsJob::exec()
+2027-01-02 - 14:18:50 [6]:     Updating initramfs with kernel "all" 
+2027-01-02 - 14:18:50 [6]:     .. Running QList("update-initramfs", "-k", "all", "-c", "-t") 
+2027-01-02 - 14:19:04 [6]: virtual void Calamares::JobThread::run()
+2027-01-02 - 14:19:04 [6]:     Starting job "Run command '/usr/share/calamares/helpers/calamares-dpkg-unsafe-io -u'" ( 36 / 38 ) 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("/bin/sh", "-c", "/usr/share/calamares/helpers/calamares-dpkg-unsafe-io -u") 
+2027-01-02 - 14:19:04 [6]: virtual void Calamares::JobThread::run()
+2027-01-02 - 14:19:04 [6]:     Starting job "Run command '/usr/share/calamares/helpers/calamares-sources-final'" ( 37 / 38 ) 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("/bin/sh", "-c", "/usr/share/calamares/helpers/calamares-sources-final") 
+2027-01-02 - 14:19:04 [6]: virtual void Calamares::JobThread::run()
+2027-01-02 - 14:19:04 [6]:     Starting job "Dosya sistemlerinin bağlantısı kesiliyor…" ( 38 / 38 ) 
+2027-01-02 - 14:19:04 [6]: Calamares::JobResult unmountTargetMounts(const QString&)
+2027-01-02 - 14:19:04 [6]:     Read 6 entries from "/tmp/calamares-root-134mw8oh/" 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-134mw8oh/sys") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("udevadm", "settle") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("sync") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-134mw8oh/run/udev") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("udevadm", "settle") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("sync") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-134mw8oh/run") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("udevadm", "settle") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("sync") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-134mw8oh/proc") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("udevadm", "settle") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("sync") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-134mw8oh/dev/pts") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("udevadm", "settle") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("sync") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-134mw8oh/dev") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("udevadm", "settle") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("sync") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-134mw8oh") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("udevadm", "settle") 
+2027-01-02 - 14:19:04 [6]:     .. Running QList("sync") 
+2027-01-02 - 14:19:04 [6]: void Calamares::callQmlFunction(QQuickItem*, const char*)
+2027-01-02 - 14:19:04 [6]:     QML "onLeave()" is missing. 
+2027-01-02 - 14:19:04 [6]: void Config::doNotify(bool, bool)
+2027-01-02 - 14:19:04 [6]:     Notification not sent; completion: succeeded 
+2027-01-02 - 14:19:05 [6]: void {anonymous}::PowerManagementInterface::uninhibitSleep()
+2027-01-02 - 14:19:05 [6]:     Sleep was never inhibited. 
+

@@ -1,0 +1,4 @@
+total 2023688
+-rw-r--r-- 1 runner runner 2072248320 Jan  2 10:59 ramos-9.0.iso
+-rw-r--r-- 1 runner runner         80 Jan  2 10:59 ramos-9.0.iso.sha256
+-r--r--r-- 1 runner runner 65359805 Jan  2 10:46 /tmp/initrd.img
