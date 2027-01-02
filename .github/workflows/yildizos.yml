@@ -588,9 +588,10 @@ jobs:
             mkdir -p config/includes.chroot/etc/systemd/system/$u.d
             printf '[Unit]\nConditionKernelCommandLine=!boot=live\n' > config/includes.chroot/etc/systemd/system/$u.d/ramos.conf
           done
-          # Canli oturumda renk yonetimi ve GPU gecisi gibi istege bagli
-          # hizmetleri acilista calistirma; kurulu sistemde normal calisirlar.
-          for u in colord.service switcheroo-control.service; do
+          # Canli oturumda GPU gecisi gibi istege bagli hizmeti acilista
+          # calistirma; kurulu sistemde normal calisir. colord canli oturumda
+          # birakilir; bazi Xfce bilesenleri ona bagimli oldugu icin timeout verir.
+          for u in switcheroo-control.service; do
             mkdir -p config/includes.chroot/etc/systemd/system/$u.d
             printf '[Unit]\nConditionKernelCommandLine=!boot=live\n' > config/includes.chroot/etc/systemd/system/$u.d/ramos.conf
           done
