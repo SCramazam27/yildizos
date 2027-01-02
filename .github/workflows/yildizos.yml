@@ -21,6 +21,9 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: RamOS araçlarını test et
+        run: python3 tools/test_arac.py
+
       - name: Sistemi hazırla
         shell: bash
         run: |
@@ -39,7 +42,7 @@ jobs:
             --chroot-squashfs-compression-level 19 \
             --apt-indices false \
             --iso-volume RAMOS \
-            --bootappend-live "boot=live overlay-size=85% components=hostname,user-setup,lightdm noroot username=ramos user-fullname=RamOS hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0"
+            --bootappend-live "boot=live overlay-size=85% components=hostname,user-setup,lightdm noroot username=ramos user-fullname=RamOS hostname=ramos locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul quiet splash loglevel=0 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=0 vt.global_cursor_default=0 x-systemd.device-timeout=15s"
 
           cat > config/package-lists/ramos.list.chroot <<'LIST'
           xorg
@@ -446,7 +449,8 @@ jobs:
           mkdir -p config/bootloaders
           cp -a /usr/share/live/build/bootloaders/. config/bootloaders/
           B=config/bootloaders
-          sed -i 's/^timeout 0/timeout 10/' $B/isolinux/isolinux.cfg
+          # Menuyu tamamen gizlemeden bekleme suresini 0,1 saniyeye indir.
+          sed -i 's/^timeout 0/timeout 1/' $B/isolinux/isolinux.cfg
           sed -i 's/Live system (@FLAVOUR@ fail-safe mode)/RamOS (guvenli mod)/; s/\^Live system (@FLAVOUR@)/^RamOS/' $B/syslinux_common/live.cfg.in
           sed -i 's/menu title Boot menu/menu title RamOS/' $B/syslinux_common/menu.cfg
           sed -i 's/menu tabmsg .*/menu tabmsg Enter: baslat/' $B/syslinux_common/stdmenu.cfg
@@ -521,7 +525,7 @@ jobs:
           chmod +x config/includes.chroot/usr/local/bin/ramos-guvenlik
 
           # --- Magaza, Hizli Ayarlar, AppImage ---
-          install -m755 "$GITHUB_WORKSPACE"/ramos/ramos-magaza "$GITHUB_WORKSPACE"/ramos/ramos-hizli "$GITHUB_WORKSPACE"/ramos/ramos-appimage "$GITHUB_WORKSPACE"/ramos/ramos-baslat "$GITHUB_WORKSPACE"/ramos/ramos-dil "$GITHUB_WORKSPACE"/ramos/ramos-kabuk "$GITHUB_WORKSPACE"/ramos/ramos-ac config/includes.chroot/usr/local/bin/
+          install -m755 "$GITHUB_WORKSPACE"/ramos/ramos-magaza "$GITHUB_WORKSPACE"/ramos/ramos-hizli "$GITHUB_WORKSPACE"/ramos/ramos-appimage "$GITHUB_WORKSPACE"/ramos/ramos-baslat "$GITHUB_WORKSPACE"/ramos/ramos-dil "$GITHUB_WORKSPACE"/ramos/ramos-kabuk "$GITHUB_WORKSPACE"/ramos/ramos-ac "$GITHUB_WORKSPACE"/ramos/ramos-arac config/includes.chroot/usr/local/bin/
           install -D -m644 "$GITHUB_WORKSPACE"/ramos/ramos_i18n.py config/includes.chroot/usr/local/lib/ramos/ramos_i18n.py
           A=config/includes.chroot/usr/share/applications
           PYTHONDONTWRITEBYTECODE=1 python3 - "$GITHUB_WORKSPACE/ramos" "$A" <<'PY'
@@ -584,9 +588,15 @@ jobs:
             mkdir -p config/includes.chroot/etc/systemd/system/$u.d
             printf '[Unit]\nConditionKernelCommandLine=!boot=live\n' > config/includes.chroot/etc/systemd/system/$u.d/ramos.conf
           done
+          # Canli oturumda renk yonetimi ve GPU gecisi gibi istege bagli
+          # hizmetleri acilista calistirma; kurulu sistemde normal calisirlar.
+          for u in colord.service switcheroo-control.service; do
+            mkdir -p config/includes.chroot/etc/systemd/system/$u.d
+            printf '[Unit]\nConditionKernelCommandLine=!boot=live\n' > config/includes.chroot/etc/systemd/system/$u.d/ramos.conf
+          done
           printf 'vm.swappiness = 180\nvm.page-cluster = 0\n' > config/includes.chroot/etc/sysctl.d/91-ramos-bellek.conf
-          # Kurulu sistem de sessiz ve hizli acilsin
-          printf 'GRUB_TIMEOUT=1\nGRUB_BACKGROUND=/usr/share/ramos/grub.png\nGRUB_DISTRIBUTOR="RamOS"\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=0"\n' > config/includes.chroot/etc/default/grub.d/ramos.cfg
+          # Kurulu sistemde menü beklemesini kaldır; Shift ile menüye erişilebilir.
+          printf 'GRUB_TIMEOUT=0\nGRUB_BACKGROUND=/usr/share/ramos/grub.png\nGRUB_DISTRIBUTOR="RamOS"\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=false rd.udev.log_level=0 x-systemd.device-timeout=15s"\n' > config/includes.chroot/etc/default/grub.d/ramos.cfg
           # Bluetooth simgesi yalnizca donanim varsa yuklensin
           printf '#!/bin/sh\n[ -n "$(ls /sys/class/bluetooth 2>/dev/null)" ] && exec blueman-applet\nexit 0\n' > config/includes.chroot/usr/local/bin/ramos-bluetooth
 
