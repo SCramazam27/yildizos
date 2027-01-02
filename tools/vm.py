@@ -2,11 +2,11 @@
 import json, os, re, socket, subprocess, time
 
 class VM:
-    def __init__(self, args, ram=4096):
+    def __init__(self, args, ram=4096, kvm=True, smp=2):
         for p in ("/tmp/mon", "/tmp/ser", "/tmp/qmp"):
             if os.path.exists(p):
                 os.unlink(p)
-        self.q = subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", str(ram), "-smp", "2",
+        self.q = subprocess.Popen(["qemu-system-x86_64", *(["-enable-kvm", "-cpu", "host"] if kvm else ["-accel", "tcg", "-cpu", "qemu64"]), "-m", str(ram), "-smp", str(smp),
             "-vga", "std", "-display", "none", "-usb", "-device", "usb-tablet",
             "-monitor", "unix:/tmp/mon,server,nowait", "-serial", "unix:/tmp/ser,server,nowait",
             "-qmp", "unix:/tmp/qmp,server,nowait", *args])

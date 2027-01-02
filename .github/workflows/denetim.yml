@@ -1,0 +1,59 @@
+name: Denetim
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {required: true}
+permissions:
+  actions: read
+  contents: write
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        senaryo: [uefi, secureboot, limbo, ozellik, sifreli]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: ramos-iso, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}", path: iso}
+      - name: QEMU kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf xorriso imagemagick tesseract-ocr tesseract-ocr-tur gcc-mingw-w64
+          sudo chmod 666 /dev/kvm || true
+      - name: Deneme dosyalari
+        if: matrix.senaryo == 'ozellik'
+        run: |
+          mkdir -p web A && cd web
+          printf '#include <windows.h>\nint main(){MessageBoxA(0,"RamOS Windows programi calisti","Deneme",0);return 0;}\n' > m.c
+          x86_64-w64-mingw32-gcc m.c -o deneme64.exe -luser32 && i686-w64-mingw32-gcc m.c -o deneme32.exe -luser32
+          cd ../A
+          printf '#!/bin/sh\necho appimage-ok > "$HOME/appimage-calisti"\n' > AppRun; chmod +x AppRun
+          printf '[Desktop Entry]\nType=Application\nName=Deneme\nExec=AppRun\nIcon=d\nCategories=Utility;\n' > d.desktop
+          echo '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>' > d.svg
+          cd ..
+          wget -qO tool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage; chmod +x tool
+          ARCH=x86_64 ./tool --appimage-extract-and-run A web/Deneme.AppImage
+      - name: Dene
+        run: mkdir -p out && python3 tools/test9.py ${{ matrix.senaryo }}
+      - name: Goruntuleri cevir
+        if: always()
+        run: cd out && rm -f _ocr.ppm && for f in *.ppm; do [ -f "$f" ] && convert "$f" "${f%.ppm}.png" && rm "$f"; done; true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "denetim-${{ matrix.senaryo }}", path: out, retention-days: 5}
+  topla:
+    needs: dene
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: denetim-*, merge-multiple: true, path: out}
+      - run: |
+          cd out
+          git init -q -b denetim-sonuc
+          git add .
+          git -c user.name=test -c user.email=test@users.noreply.github.com commit -qm "denetim sonucu"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" denetim-sonuc
