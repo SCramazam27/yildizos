@@ -7,7 +7,8 @@ from ramos_i18n import _   # dil ayari Gtk'dan once uygulanmali
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("GdkX11", "3.0")
-from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango
+gi.require_version("Wnck", "3.0")
+from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango, GdkPixbuf, Wnck
 
 SABIT = ["firefox-esr", "thunar", "ramos-magaza", "xfce-settings-manager", "ramos-dil", "ramos-kur",
          "xfce4-terminal", "org.xfce.mousepad", "mousepad", "geany", "vlc", "galculator", "ramos-tema",
@@ -23,6 +24,8 @@ CSS = b"""
 .karo:checked { background-image: none; background-color: #2563eb; color: #ffffff; }
 .menu #bolum { font-weight: bold; }
 .saat { font-size: 30pt; font-weight: 300; }
+.gorev, .gorev viewport { background: alpha(@theme_bg_color, 0.96); padding: 24px; }
+.kart { border-radius: 10px; padding: 10px; }
 """
 
 def cikti(*a):
@@ -277,7 +280,58 @@ class Widget(Gtk.Window):
         a = (g.get_primary_monitor() or g.get_monitor(0)).get_workarea()
         self.move(a.x + 10, a.y + a.height - alan.height - 10)
 
-TURLER = {"baslat": Menu, "hizli": Panel, "widget": Widget}
+class Gorev(Gtk.Window):
+    """Gorev Gorunumu: acik pencereler kucuk resimleriyle."""
+    def __init__(self):
+        super().__init__(title="RamOS Task View")
+        self.set_decorated(False); self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True); self.set_skip_pager_hint(True)
+        ekran = Wnck.Screen.get_default(); ekran.force_update()
+        turler = (Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG)
+        pencereler = [p for p in ekran.get_windows() if p.get_window_type() in turler and not p.is_skip_tasklist()]
+        akis = Gtk.FlowBox(); akis.set_valign(Gtk.Align.CENTER); akis.set_halign(Gtk.Align.CENTER)
+        akis.set_selection_mode(Gtk.SelectionMode.NONE); akis.set_max_children_per_line(4)
+        akis.set_min_children_per_line(min(4, max(1, len(pencereler))))
+        akis.set_row_spacing(16); akis.set_column_spacing(16)
+        for p in pencereler:
+            d = Gtk.Button(); d.get_style_context().add_class("kart")
+            k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            ust = Gtk.Box(spacing=8)
+            if p.get_mini_icon():
+                ust.pack_start(Gtk.Image.new_from_pixbuf(p.get_mini_icon()), False, False, 0)
+            ad = Gtk.Label(label=p.get_name(), xalign=0); ad.set_ellipsize(Pango.EllipsizeMode.END); ad.set_max_width_chars(28)
+            ust.pack_start(ad, True, True, 0); k.pack_start(ust, False, False, 0)
+            resim = self.kucuk(p) or p.get_icon()
+            g = Gtk.Image.new_from_pixbuf(resim); g.set_size_request(260, 165)
+            k.pack_start(g, True, True, 0); d.add(k)
+            d.connect("clicked", self.sec, p)
+            akis.add(d)
+        sc = Gtk.ScrolledWindow(); sc.add(akis); sc.get_style_context().add_class("gorev")
+        self.add(sc)
+        g = Gdk.Display.get_default()
+        a = (g.get_primary_monitor() or g.get_monitor(0)).get_workarea()
+        self.set_default_size(a.width, a.height); self.move(a.x, a.y)
+        self.connect("key-press-event", lambda w, e: e.keyval == Gdk.KEY_Escape and self.destroy())
+
+    def kucuk(self, p):
+        if p.is_minimized():
+            return None
+        try:
+            x = GdkX11.X11Window.foreign_new_for_display(Gdk.Display.get_default(), p.get_xid())
+            b = Gdk.pixbuf_get_from_window(x, 0, 0, x.get_width(), x.get_height())
+            o = min(260 / b.get_width(), 165 / b.get_height())
+            return b.scale_simple(max(1, int(b.get_width() * o)), max(1, int(b.get_height() * o)), GdkPixbuf.InterpType.BILINEAR)
+        except Exception:
+            return None
+
+    def sec(self, _w, p):
+        t = Gtk.get_current_event_time()
+        if p.is_minimized():
+            p.unminimize(t)
+        p.activate(t)
+        self.destroy()
+
+TURLER = {"gorev": Gorev, "baslat": Menu, "hizli": Panel, "widget": Widget}
 acik, son_kapanan = {}, {}
 
 def kapandi(w, ad):

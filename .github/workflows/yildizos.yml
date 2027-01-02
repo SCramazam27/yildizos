@@ -86,7 +86,7 @@ jobs:
           fonts-droid-fallback
           brightnessctl
           libnotify-bin
-          xfdashboard
+          gir1.2-wnck-3.0
           wine
           wine64
           arc-theme
@@ -631,7 +631,7 @@ jobs:
                       if o.get("name") == k:
                           d.remove(o)
                   E.SubElement(d, "property", name=k, type="string", value=v)
-          put("commands", {"<Primary>Escape": "ramos-baslat", "<Super>e": "thunar", "<Super>i": "xfce4-settings-manager", "<Super>a": "ramos-hizli", "<Super>w": "ramos-ac widget", "<Super>Tab": "xfdashboard",
+          put("commands", {"<Primary>Escape": "ramos-baslat", "<Super>e": "thunar", "<Super>i": "xfce4-settings-manager", "<Super>a": "ramos-hizli", "<Super>w": "ramos-ac widget", "<Super>Tab": "ramos-ac gorev",
               "<Super>l": "xfce4-screensaver-command --lock", "<Primary><Shift>Escape": "xfce4-taskmanager"})
           put("xfwm4", {"<Super>d": "show_desktop_key", "<Super>Left": "tile_left_key", "<Super>Right": "tile_right_key", "<Super>Up": "maximize_window_key", "<Super>Down": "hide_window_key"})
           # Super+Tab Gorev Gorunumu'ne ait
