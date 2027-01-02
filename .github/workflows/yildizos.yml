@@ -268,8 +268,9 @@ jobs:
             </property>
           </channel>
           XML
+          echo '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect x="6" y="8" width="24" height="48" rx="7" fill="#2563eb"/><rect x="34" y="8" width="24" height="22" rx="7" fill="#38bdf8"/><rect x="34" y="34" width="24" height="22" rx="7" fill="#a78bfa"/></svg>' > config/includes.chroot/usr/share/ramos/widget.svg
           mkdir -p $X/xfce4/panel/launcher-9 $X/xfce4/panel/launcher-11 $X/xfce4/panel/launcher-1 $X/xfce4/panel/launcher-13
-          printf '[Desktop Entry]\nType=Application\nName=Widgets\nIcon=x-office-calendar\nExec=ramos-ac widget\n' > $X/xfce4/panel/launcher-13/widget.desktop
+          printf '[Desktop Entry]\nType=Application\nName=Widgets\nIcon=/usr/share/ramos/widget.svg\nExec=ramos-ac widget\n' > $X/xfce4/panel/launcher-13/widget.desktop
           printf '[Desktop Entry]\nType=Application\nName=RamOS kabuk\nExec=sh -c "sleep 2; exec ramos-kabuk"\n' > $X/autostart/ramos-kabuk.desktop
           printf '[Desktop Entry]\nType=Application\nName=Start\nIcon=/usr/share/ramos/start.svg\nExec=ramos-baslat\n' > $X/xfce4/panel/launcher-1/baslat.desktop
           printf '[Desktop Entry]\nType=Application\nName=Hizli Ayarlar\nIcon=preferences-system-symbolic\nExec=ramos-hizli\n' > $X/xfce4/panel/launcher-11/hizli.desktop

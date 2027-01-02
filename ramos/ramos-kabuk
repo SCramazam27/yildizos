@@ -306,6 +306,8 @@ class Gorev(Gtk.Window):
             k.pack_start(g, True, True, 0); d.add(k)
             d.connect("clicked", self.sec, p)
             akis.add(d)
+        if not pencereler:
+            bos = Gtk.Label(label=_("yok")); bos.show(); akis.add(bos)
         sc = Gtk.ScrolledWindow(); sc.add(akis); sc.get_style_context().add_class("gorev")
         self.add(sc)
         g = Gdk.Display.get_default()
